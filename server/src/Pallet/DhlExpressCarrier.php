@@ -66,7 +66,7 @@ class DhlExpressCarrier extends BaseCarrier
             key: self::KEY,
             name: 'DHL Express',
             kind: CarrierProfile::PARCEL,
-            capabilities: [Capability::RATES, Capability::BOOK, Capability::LABELS, Capability::TRACK, Capability::PICKUP, Capability::RETURNS, Capability::ADDRESS, Capability::PROOF, Capability::CUSTOMS, Capability::MULTI_PARCEL],
+            capabilities: [Capability::RATES, Capability::BOOK, Capability::LABELS, Capability::TRACK, Capability::PICKUP, Capability::PICKUP_CANCEL, Capability::RETURNS, Capability::ADDRESS, Capability::PROOF, Capability::CUSTOMS, Capability::MULTI_PARCEL],
             fields: [
                 Field::text('api_key', 'API key')->required()->help('The MyDHL API key DHL issued (its "username").'),
                 Field::secret('api_secret', 'API secret')->required(),
@@ -651,11 +651,12 @@ class DhlExpressCarrier extends BaseCarrier
         return new Pickup($number, $from_ ?? $ready, $until, implode(' ', array_filter([$note, ...$said])) ?: null);
     }
 
-    /** Not part of Pallet's contract yet (it has no "cancel the pickup"): for the extension's own screens and tests. */
-    public function cancelPickup(Account $account, string $confirmationNumber, string $requestor, string $reason = 'Not needed any more'): void
+    /** Capability::PICKUP_CANCEL. DHL wants the name of who asks and a reason: the sender's name, and a plain one. */
+    public function cancelPickup(Account $account, Pickup $pickup, Booking $booking): void
     {
         $client = $this->client($account);
-        $this->ask(fn () => $client->cancelPickup($confirmationNumber, Str::limit($requestor, 45, ''), Str::limit($reason, 80, '')));
+        $who    = $booking->request?->from->name ?: $booking->request?->from->company ?: $account->name ?: 'Warehouse';
+        $this->ask(fn () => $client->cancelPickup($pickup->reference, Str::limit($who, 45, ''), 'Not needed any more'));
     }
 
     /* ── An address ───────────────────────────────────────────────────── */

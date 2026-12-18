@@ -10,7 +10,7 @@ Not open source. Keep this package out of the open-source repositories.
 - **Booking.** Makes the shipment at DHL: one waybill number for the shipment, a tracking number per carton, the label (PDF, or ZPL for a label printer) and, across a customs border, the commercial invoice. The shipment's price becomes what DHL charged.
 - **Customs.** For a shipment that crosses a customs border (not inside one country, not inside the EU) the invoice lines come from the cartons: product, quantity, price, tariff (HS) code and country of origin. Who pays duties and taxes (DAP or DDP) and the reason for export are set on the account and can be changed above the rates. Products without a tariff code, an origin or a price are named and the booking is refused.
 - **Tracking.** By asking DHL (Pallet does so every two hours for parcels). Each checkpoint shows with its place and time; a signature name is kept as proof of delivery.
-- **Pickup.** Asks DHL to collect a booked shipment at the warehouse in a time window on one day.
+- **Pickup.** Asks DHL to collect a booked shipment at the warehouse in a time window on one day. The collection can be cancelled from the shipment, and is cancelled when the booking is voided.
 - **Return labels.** The customer is the shipper, the warehouse the receiver, billed to the import account; without a chosen product, the cheapest one DHL offers for the way back.
 - **Address check.** Whether DHL delivers to a postcode and city, with DHL's own spelling as a suggestion.
 
@@ -25,7 +25,6 @@ Not open source. Keep this package out of the open-source repositories.
 
 - **Cancelling a shipment.** The MyDHL API has no call for it. An unused label is simply not handed over (DHL bills on the first scan). In Pallet, say on the shipment that it was cancelled with DHL.
 - **Tracking calls from DHL.** The MyDHL API sends none, so tracking is by asking.
-- **Cancelling a pickup from the console.** The driver can (`cancelPickup`), Pallet has no button for it yet. Cancel in MyDHL+ or by phone.
 - **A label per carton in PDF.** DHL gives one PDF with a page per carton. On ZPL each carton gets its own label and number.
 - **The signed proof of delivery as a PDF.** The driver can fetch it (`proofOfDelivery`), Pallet has nowhere to keep it yet; the signature name is shown.
 - Duties and taxes in the price, paperless trade (uploading your own invoice), dangerous goods, Saturday delivery and other extra services apart from insurance and signature, third-party billing, more than one invoice per shipment, landed-cost estimates, DHL Parcel / eCommerce (other APIs).

@@ -414,9 +414,9 @@ test('dhl: a pickup is asked for with what the booking kept about its parcels', 
     expect(($this->caught)(fn () => $this->driver->schedulePickup(($this->account)(), $here, [$kept], now($zone)->subHour(), now($zone)->addHour()))->getMessage())->toContain('has passed')
         ->and(($this->caught)(fn () => $this->driver->schedulePickup(($this->account)(), $here, [$kept], now($zone)->addDay()->setTime(16, 0), now($zone)->addDays(2)->setTime(9, 0)))->getMessage())->toContain('within one day')
         ->and(($this->caught)(fn () => $this->driver->schedulePickup(($this->account)(), $here, [new Booking('1')], now($zone)->addDay()->setTime(10, 0), now($zone)->addDay()->setTime(16, 0)))->getMessage())->toContain('does not say how heavy its parcels are');
-    // the extension can cancel a pickup, though Pallet has no button for it yet
-    $this->driver->cancelPickup(($this->account)(), 'PRG261218002', 'Ada Tan', 'Order cancelled');
-    expect($this->api->called('DELETE pickups/PRG261218002')[0][3])->toBe(['requestorName' => 'Ada Tan', 'reason' => 'Order cancelled']);
+    // a collection is taken back in the name of the sender
+    $this->driver->cancelPickup(($this->account)(), new \Fleetbase\Pallet\Carriers\Pickup('PRG261218002'), new Booking('1234567891', request: new \Fleetbase\Pallet\Carriers\ShipmentRequest('r-1', 'SO-1', $here, $here, [], 'SGD')));
+    expect($this->api->called('DELETE pickups/PRG261218002')[0][3])->toBe(['requestorName' => 'Ship DC', 'reason' => 'Not needed any more']);
 });
 
 /* ── A return label ──────────────────────────────────────────────────── */
