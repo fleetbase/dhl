@@ -139,8 +139,8 @@ test('dhl: it is a parcel carrier with labels, customs papers, pickups and retur
         // the MyDHL API can neither cancel a shipment nor call when one moves
         ->and($profile->can('cancel'))->toBeFalse()->and($profile->can('webhooks'))->toBeFalse()
         ->and($profile->serves('SG'))->toBeTrue()->and($profile->serves('BR'))->toBeTrue()
-        ->and($profile->labelFormats)->toBe(['pdf', 'zpl'])->and($profile->labelSizes)->toBe(['4x6', 'A4', 'A6'])
-        ->and(array_column($page['fields'], 'type', 'key'))->toBe(['api_key' => 'text', 'api_secret' => 'secret', 'account_number' => 'text', 'import_account_number' => 'text', 'incoterm' => 'select', 'export_reason' => 'select'])
+        ->and($profile->labelFormats)->toBe(['pdf', 'zpl'])->and($profile->sizeCodes())->toBe(['4x6', 'A4', 'A6'])
+        ->and(array_column($page['fields'], 'type', 'key'))->toBe(['api_key' => 'text', 'api_secret' => 'secret', 'account_number' => 'text', 'import_account_number' => 'text'])
         ->and($page)->kind->toBe('parcel')->has_sandbox->toBeTrue()->and($profile->serviceName('P'))->toBe('Express Worldwide');
 });
 
@@ -255,15 +255,19 @@ test('dhl: booking a rate makes the shipment at DHL once, with waybill, label, i
     expect($again->reference)->toBe('1234567891')->and($again->labels)->toHaveCount(2)->and($again->labels[0]->content)->toBe('%PDF-1.4 label 1234567891 1 pages')->and($this->api->called('POST shipments'))->toHaveCount(1)
         // and its own memory holds DHL's answer encrypted: the label carries a name and an address
         ->and(DB::table('dhl_express_shipments')->value('answer'))->not->toContain('1234567891')->and(DB::table('dhl_express_shipments')->value('waybill'))->toBe('1234567891');
+    // asked for the booking of a reference (Pallet does, after a try nobody answered), it gives the one it has
+    $found = $this->driver->find(($this->account)(), $shipment->uuid);
+    expect($found)->reference->toBe('1234567891')->service->toBe('P')->and($found->labels)->toHaveCount(2)->and($this->driver->find(($this->account)(), 'never-booked'))->toBeNull()->and($this->api->called('POST shipments'))->toHaveCount(1);
 });
 
 test('dhl: several parcels get one waybill and a number each, and on ZPL a label each', function () {
     $two     = [new Parcel('CTN-1', 2.5, 40, 30, 20, 5000, 'Laptop stand', [($this->item)()]), new Parcel('CTN-2', 3.0, 40, 30, 20, 4000, 'Cable', [($this->item)('Cable', 10, '8544.42', 'CN', 400)])];
-    $account = ($this->account)(['incoterm' => 'DDP', 'export_reason' => 'sample']);
-    $pdf     = $this->driver->book($account, ($this->request)(['parcels' => $two, 'labelSize' => 'A4', 'insured' => 9000, 'proof' => 'signature']), new Rate('Y', 'Express 12:00', 11225, 'SGD', meta: ['local_product' => 'Y']));
+    $account = ($this->account)();
+    $pdf     = $this->driver->book($account, ($this->request)(['parcels' => $two, 'labelSize' => 'A4', 'insured' => 9000, 'proof' => 'signature', 'incoterm' => 'DDP', 'exportReason' => 'sample']), new Rate('Y', 'Express 12:00', 11225, 'SGD', meta: ['local_product' => 'Y']));
     $body    = $this->api->called('POST shipments')[0][2];
     expect($pdf)->reference->toBe('1234567891')->trackingNumber->toBe('1234567891')->amount->toBe(8610)->currency->toBe('SGD')->service->toBe('Y')
-        ->and($pdf->meta['pieces'])->toBe(['CTN-1' => 'JD01460000351001', 'CTN-2' => 'JD01460000351002'])->and($pdf->meta['packages'])->toHaveCount(2)->and($pdf->meta['declared'])->toEqual(['value' => 90, 'currency' => 'SGD'])
+        // with one PDF for both, the number of each carton is said apart
+        ->and($pdf->parcels)->toBe(['CTN-1' => 'JD01460000351001', 'CTN-2' => 'JD01460000351002'])->and($pdf->trackingNumbers())->toBe(['1234567891', 'JD01460000351001', 'JD01460000351002'])
         // a PDF is one file for the shipment, a page a piece
         ->and(array_map(fn (Label $label) => [$label->kind, $label->format, $label->parcel, $label->trackingNumber], $pdf->labels))->toBe([['label', 'pdf', null, '1234567891'], ['customs', 'pdf', null, '1234567891']])
         ->and($body['content'])->incoterm->toBe('DDP')->description->toBe('Laptop stand, Cable')->and($body['content']['exportDeclaration']['lineItems'])->toHaveCount(2)->and($body['content']['exportDeclaration']['exportReasonType'])->toBe('sample')
@@ -275,9 +279,11 @@ test('dhl: several parcels get one waybill and a number each, and on ZPL a label
     expect($this->api->called('POST shipments')[1][2]['outputImageProperties'])->encodingFormat->toBe('zpl')->printerDPI->toBe(200)
         ->and(array_map(fn (Label $label) => [$label->kind, $label->format, $label->parcel, $label->trackingNumber], $zpl->labels))->toBe([['label', 'zpl', 'CTN-1', 'JD01460000352001'], ['label', 'zpl', 'CTN-2', 'JD01460000352002'], ['customs', 'pdf', null, '1234567892']])
         ->and($zpl->labels[0]->content)->toBe('^XA^FO50,50^FDJD01460000352001^FS^XZ')->and($zpl->trackingNumbers())->toContain('JD01460000352001', 'JD01460000352002');
-    // the ship sheet's own choice of who pays duties wins over the account's
-    $this->driver->book($account, ($this->request)(['options' => ['incoterm' => 'dap', 'export_reason' => 'gift']]), new Rate('P', 'Express Worldwide', 8450, 'SGD'));
-    expect($this->api->called('POST shipments')[2][2]['content'])->incoterm->toBe('DAP')->and($this->api->called('POST shipments')[2][2]['content']['exportDeclaration']['exportReasonType'])->toBe('gift');
+    // Pallet's reasons in DHL's words; without one it is a sale, the receiver paying the duties
+    $this->driver->book($account, ($this->request)(['incoterm' => 'dap', 'exportReason' => 'repair']), new Rate('P', 'Express Worldwide', 8450, 'SGD'));
+    $this->driver->book($account, ($this->request)(), new Rate('P', 'Express Worldwide', 8450, 'SGD'));
+    expect($this->api->called('POST shipments')[2][2]['content'])->incoterm->toBe('DAP')->and($this->api->called('POST shipments')[2][2]['content']['exportDeclaration'])->exportReasonType->toBe('temporary')->exportReason->toBe('Repair')
+        ->and($this->api->called('POST shipments')[3][2]['content'])->incoterm->toBe('DAP')->and($this->api->called('POST shipments')[3][2]['content']['exportDeclaration']['exportReasonType'])->toBe('commercial_purpose_or_sale');
 });
 
 test('dhl: a shipment that crosses a customs border is refused, by product, while its customs data is missing', function () {
@@ -383,7 +389,8 @@ test('dhl: asking DHL follows the shipment from the label to the signature', fun
     expect($done)->carrier_status->toBe('delivered')->status->toBe('delivered')->and(data_get($done->carrier_data, 'proof.signed_by'))->toBe('E MUSTER')
         ->and(CarrierEvent::where('shipment_uuid', $shipment->uuid)->where('source', 'poll')->count())->toBe(5);
 
-    // DHL's signed proof of delivery as a PDF, for the extension's own use
+    // DHL's signed proof of delivery is kept with the shipment's papers, once
+    expect(CarrierShipping::documents($shipment->fresh()))->toHaveCount(3)->and(collect(CarrierShipping::documents($shipment->fresh()))->where('kind', 'proof')->values()->all())->toHaveCount(1);
     expect($this->driver->proofOfDelivery(($this->account)(), $awb))->toBe("%PDF-1.4 epod {$awb}")->and($this->driver->proofOfDelivery(($this->account)(), '000'))->toBeNull()
         ->and($this->api->called("GET shipments/{$awb}/proof-of-delivery")[0][3])->toMatchArray(['shipperAccountNumber' => '123456789']);
 
@@ -410,7 +417,7 @@ test('dhl: a pickup is asked for with what the booking kept about its parcels', 
 
     $zone = 'Asia/Singapore';
     $here = Address::fromArray(['name' => 'Ship DC', 'line1' => '1 Dock Road', 'city' => 'Singapore', 'postcode' => '608838', 'country' => 'SG', 'phone' => '+6561234567', 'timezone' => $zone]);
-    $kept = new Booking('1234567891', meta: ['product' => 'P', 'packages' => [['weight' => 1, 'dimensions' => ['length' => 10, 'width' => 10, 'height' => 10]]]]);
+    $kept = new Booking('1234567891', meta: ['product' => 'P'], request: ($this->request)());
     expect(($this->caught)(fn () => $this->driver->schedulePickup(($this->account)(), $here, [$kept], now($zone)->subHour(), now($zone)->addHour()))->getMessage())->toContain('has passed')
         ->and(($this->caught)(fn () => $this->driver->schedulePickup(($this->account)(), $here, [$kept], now($zone)->addDay()->setTime(16, 0), now($zone)->addDays(2)->setTime(9, 0)))->getMessage())->toContain('within one day')
         ->and(($this->caught)(fn () => $this->driver->schedulePickup(($this->account)(), $here, [new Booking('1')], now($zone)->addDay()->setTime(10, 0), now($zone)->addDay()->setTime(16, 0)))->getMessage())->toContain('does not say how heavy its parcels are');

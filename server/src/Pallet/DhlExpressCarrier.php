@@ -42,9 +42,13 @@ class DhlExpressCarrier extends BaseCarrier
     /** The label sizes Pallet offers and DHL's template for each. */
     public const TEMPLATES = ['4x6' => 'ECOM26_84_001', 'A4' => 'ECOM26_84_A4_001', 'A6' => 'ECOM26_A6_002'];
 
-    public const INCOTERMS = ['DAP' => 'DAP · the receiver pays duties and taxes', 'DDP' => 'DDP · the sender pays duties and taxes', 'EXW' => 'EXW', 'FCA' => 'FCA', 'CPT' => 'CPT', 'CIP' => 'CIP', 'DPU' => 'DPU'];
+    private const SIZES = [['code' => '4x6', 'name' => '4 × 6 in (100 × 150 mm)'], ['code' => 'A4', 'name' => 'A4 sheet'], ['code' => 'A6', 'name' => 'A6 (105 × 148 mm)']];
 
-    public const EXPORT_REASONS = ['commercial_purpose_or_sale' => 'Sale', 'gift' => 'Gift', 'sample' => 'Sample', 'return' => 'Return', 'permanent' => 'Permanent export', 'temporary' => 'Temporary export'];
+    /** Pallet's reasons why goods leave the country ({@see ShipmentRequest::EXPORT_REASONS}) as DHL names them: [its type, the word on the invoice]. */
+    public const EXPORT_REASONS = [
+        'sale'   => ['commercial_purpose_or_sale', 'Sale'], 'gift' => ['gift', 'Gift'], 'sample' => ['sample', 'Sample'], 'return' => ['return', 'Return'],
+        'repair' => ['temporary', 'Repair'], 'personal' => ['personal_belongings_or_personal_use', 'Personal use'], 'other' => ['permanent', 'Permanent export'],
+    ];
 
     /** Goods move without a customs declaration between these. */
     private const EU = ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE'];
@@ -72,8 +76,6 @@ class DhlExpressCarrier extends BaseCarrier
                 Field::secret('api_secret', 'API secret')->required(),
                 Field::text('account_number', 'Export account number')->required()->placeholder('9 digits')->help('The DHL Express account outgoing shipments are billed to.'),
                 Field::text('import_account_number', 'Import account number')->help('Needed for return labels: DHL bills a return to an import account. Leave empty if you have none.'),
-                Field::select('incoterm', 'Who pays duties and taxes', self::INCOTERMS)->default('DAP'),
-                Field::select('export_reason', 'Why goods leave the country', self::EXPORT_REASONS)->default('commercial_purpose_or_sale'),
             ],
             // DHL's global product codes; the rates name each product as DHL does for the lane
             services: [
@@ -82,9 +84,9 @@ class DhlExpressCarrier extends BaseCarrier
                 ['code' => 'H', 'name' => 'Economy Select'], ['code' => 'W', 'name' => 'Economy Select (EU)'], ['code' => '1', 'name' => 'Express Domestic 12:00'], ['code' => 'I', 'name' => 'Express Domestic 9:00'], ['code' => 'G', 'name' => 'Domestic Economy Select'],
             ],
             // postcodes are not asked for: Hong Kong, the Emirates and others have none
-            requires: [Requirement::PARCEL_WEIGHT, Requirement::PARCEL_DIMENSIONS, Requirement::FROM_PHONE, Requirement::TO_CITY, Requirement::TO_PHONE],
+            requires: [Requirement::PARCEL_WEIGHT, Requirement::PARCEL_DIMENSIONS, Requirement::FROM_CITY, Requirement::FROM_PHONE, Requirement::TO_CITY, Requirement::TO_PHONE],
             labelFormats: [Label::PDF, Label::ZPL],
-            labelSizes: array_keys(self::TEMPLATES),
+            labelSizes: self::SIZES,
             hasSandbox: true,
             description: 'International and domestic express parcels, with labels, customs papers and tracking.',
             help: 'DHL issues MyDHL API keys to account holders: ask your DHL Express account manager or apply on developer.dhl.com. Test keys work only with test mode on.',
@@ -295,7 +297,7 @@ class DhlExpressCarrier extends BaseCarrier
             foreach ($parcel->items as $item) {
                 if ($item instanceof ParcelItem && $item->quantity > 0) {
                     $key = implode('|', [$item->sku, $item->name, $item->unitValue, $item->hsCode, $item->origin]);
-                    $items[$key] = isset($items[$key]) ? new ParcelItem($item->name, $items[$key]->quantity + $item->quantity, $item->sku, $item->unitValue, $item->weight, $item->hsCode, $item->origin) : $item;
+                    $items[$key] = isset($items[$key]) ? new ParcelItem($item->name, $items[$key]->quantity + $item->quantity, $item->sku, $item->unitValue, $item->weight, $item->hsCode, $item->origin, $item->description) : $item;
                 }
             }
         }
@@ -309,7 +311,7 @@ class DhlExpressCarrier extends BaseCarrier
             !preg_match('/^[A-Za-z]{2}$/', (string) $item->origin) && $lacking['country of origin'][]    = $name;
             !$request->isReturn && !($item->unitValue > 0) && $lacking['price'][]                         = $name;
         }
-        // a return's lines come without code and origin (Pallet does not pass them): DHL takes the declaration without
+        // a return is not held up by a product that lacks code or origin: what is known is declared
         if ($request->isReturn) {
             $lacking = ['price' => []];
         }
@@ -320,8 +322,7 @@ class DhlExpressCarrier extends BaseCarrier
         if ($said) {
             throw CarrierException::refused('DHL needs customs data for this shipment: ' . implode('; ', $said) . '. Add ' . (isset($lacking['price']) && $lacking['price'] && count(array_filter($lacking)) === 1 ? 'the price on the order' : 'them on the product (customs fields)') . ', then get rates again.');
         }
-        $reason  = (string) ($request->options['export_reason'] ?? ($request->isReturn ? 'return' : $account->credential('export_reason', 'commercial_purpose_or_sale')));
-        $reason  = isset(self::EXPORT_REASONS[$reason]) ? $reason : 'commercial_purpose_or_sale';
+        [$reason, $word] = self::EXPORT_REASONS[strtolower((string) ($request->exportReason ?: ($request->isReturn ? 'return' : 'sale')))] ?? self::EXPORT_REASONS['sale'];
         $total   = max(1, array_sum(array_map(fn (ParcelItem $item) => $item->quantity, $items)));
         $weight  = (float) $request->weight();
         $lines   = [];
@@ -329,7 +330,7 @@ class DhlExpressCarrier extends BaseCarrier
             $kilos   = max(0.001, round($item->weight > 0 ? $item->weight * $item->quantity : $weight * $item->quantity / $total, 3));
             $lines[] = array_filter([
                 'number'              => $index + 1,
-                'description'         => Str::limit($item->name, 512, ''),
+                'description'         => Str::limit($item->description ?: $item->name, 512, ''),
                 'price'               => $this->major((int) $item->unitValue, $request->currency),
                 'quantity'            => ['value' => $item->quantity, 'unitOfMeasurement' => 'PCS'],
                 'commodityCodes'      => $item->hsCode ? [['typeCode' => 'outbound', 'value' => preg_replace('/[^\d]/', '', (string) $item->hsCode)]] : null,
@@ -343,7 +344,7 @@ class DhlExpressCarrier extends BaseCarrier
         return [
             'lineItems'        => $lines,
             'invoice'          => ['number' => Str::limit($request->number, 35, ''), 'date' => now($request->from->timezone ?: null)->format('Y-m-d'), 'signatureName' => Str::limit((string) ($request->from->company ?: $request->from->name ?: 'Shipper'), 35, '')],
-            'exportReason'     => self::EXPORT_REASONS[$reason],
+            'exportReason'     => $word,
             'exportReasonType' => $reason,
             'shipmentType'     => 'commercial',
             'placeOfIncoterm'  => Str::limit((string) ($request->to->city ?: $request->to->country), 25, ''),
@@ -354,7 +355,7 @@ class DhlExpressCarrier extends BaseCarrier
     {
         $isDeclarable = self::isDeclarable($request->from, $request->to);
         $format       = strtolower((string) $request->labelFormat) === Label::ZPL ? Label::ZPL : Label::PDF;
-        $incoterm     = strtoupper((string) ($request->options['incoterm'] ?? $account->credential('incoterm', 'DAP')));
+        $incoterm     = strtoupper((string) ($request->incoterm ?: 'DAP'));
         $described    = array_values(array_unique(array_filter(array_map(fn (Parcel $parcel) => $parcel->description, $request->parcels))));
         $value        = $request->value();
         $number       = self::number($account, $request->isReturn);
@@ -362,7 +363,7 @@ class DhlExpressCarrier extends BaseCarrier
             'packages'            => self::packages($request, true),
             'isCustomsDeclarable' => $isDeclarable,
             'description'         => Str::limit(implode(', ', $described) ?: 'Goods', 70, ''),
-            'incoterm'            => isset(self::INCOTERMS[$incoterm]) ? $incoterm : 'DAP',
+            'incoterm'            => in_array($incoterm, ShipmentRequest::INCOTERMS, true) ? $incoterm : 'DAP',
             'unitOfMeasurement'   => 'metric',
         ];
         if ($isDeclarable) {
@@ -404,15 +405,22 @@ class DhlExpressCarrier extends BaseCarrier
         ], fn ($value) => $value !== null);
     }
 
+    /** What the booking needs of the request, kept with DHL's answer so `find()` can give the booking again. */
+    private function kept(ShipmentRequest $request, string $product): array
+    {
+        return ['cartons' => array_values(array_map(fn (Parcel $parcel) => $parcel->reference, $request->parcels)), 'product' => $product, 'is_declarable' => self::isDeclarable($request->from, $request->to), 'is_return' => $request->isReturn];
+    }
+
     /** DHL's answer as Pallet's booking: one waybill, a tracking number a piece, the label and the customs invoice. */
-    private function booking(array $answer, ShipmentRequest $request, string $product, bool $isDeclarable): Booking
+    private function booking(array $answer, array $kept): Booking
     {
         $waybill = (string) ($answer['shipmentTrackingNumber'] ?? '');
-        $cartons = array_values(array_map(fn (Parcel $parcel) => $parcel->reference, $request->parcels));
+        $cartons = array_values(array_map('strval', (array) ($kept['cartons'] ?? [])));
+        $product = (string) ($kept['product'] ?? 'P');
         $pieces  = [];
         foreach (array_values(array_filter((array) ($answer['packages'] ?? []), 'is_array')) as $index => $piece) {
-            if (!empty($piece['trackingNumber'])) {
-                $pieces[$cartons[$index] ?? ('piece-' . ($piece['referenceNumber'] ?? $index + 1))] = (string) $piece['trackingNumber'];
+            if (!empty($piece['trackingNumber']) && isset($cartons[$index])) {
+                $pieces[$cartons[$index]] = (string) $piece['trackingNumber'];
             }
         }
         $labels = [];
@@ -427,7 +435,7 @@ class DhlExpressCarrier extends BaseCarrier
                 $labels[] = new Label($format === Label::ZPL ? Label::ZPL : Label::PDF, $content, null, null, $waybill, Label::CUSTOMS);
                 continue;
             }
-            // ZPL is one block a piece, so each carton gets its own label and number; a PDF is one file with a page a piece
+            // ZPL is one block a piece, so each carton gets its own label; a PDF is one file with a page a piece
             $blocks = $format === Label::ZPL ? array_values(array_filter(array_map('trim', preg_split('/(?<=\^XZ)/', $content) ?: []))) : [];
             if (count($cartons) > 1 && count($blocks) === count($cartons) && count($pieces) === count($cartons)) {
                 foreach ($blocks as $index => $block) {
@@ -450,29 +458,27 @@ class DhlExpressCarrier extends BaseCarrier
             service: $product,
             arrivesAt: $arrives,
             meta: [
-                'product'     => $product,
-                'pieces'      => $pieces,
-                // what a pickup has to say about the shipment, which Pallet does not pass again
-                'packages'    => self::packages($request),
-                'is_declarable' => $isDeclarable,
-                'declared'    => $isDeclarable ? ['value' => $this->major(max(1, $request->value()), $request->currency), 'currency' => strtoupper($request->currency)] : null,
-                'is_return'   => $request->isReturn,
-                'warnings'    => array_values(array_filter(array_map('strval', (array) ($answer['warnings'] ?? [])))),
+                'product'       => $product,
+                'is_declarable' => (bool) ($kept['is_declarable'] ?? false),
+                'is_return'     => (bool) ($kept['is_return'] ?? false),
+                'warnings'      => array_values(array_filter(array_map('strval', (array) ($answer['warnings'] ?? [])))),
             ],
+            // the piece number of each carton: with a PDF, the one file cannot say which page is whose
+            parcels: $pieces,
         );
     }
 
     private function shipment(Account $account, ShipmentRequest $request, string $product, ?string $localProduct): Booking
     {
-        $client       = $this->client($account);
-        $isDeclarable = self::isDeclarable($request->from, $request->to);
+        $client = $this->client($account);
         // the same reference never becomes a second shipment
         $known = Shipments::find($account->companyUuid, $request->reference);
         if ($known && $known->state === Shipments::BOOKED && ($answer = Shipments::answer($known))) {
-            return $this->booking($answer, $request, $product, $isDeclarable);
+            return $this->booking($answer, (array) ($answer['_kept'] ?? $this->kept($request, $product)));
         }
         if ($known) {
-            throw CarrierException::refused("An earlier try to book this with DHL got no answer, so there may be a shipment already. Look for reference {$request->number} in MyDHL+ and cancel it there if it exists; then ship again with a new rate.");
+            // DHL cannot be asked by a sender's reference, so only a person can say whether it took the first try
+            throw CarrierException::refused("An earlier try to book this with DHL got no answer, so there may be a shipment already. Look for reference {$request->number} in MyDHL+ and cancel it there if it exists; then cancel this shipment and ship the order again.");
         }
         $body = $this->body($account, $request, $product, $localProduct);
         Shipments::booking($account->companyUuid, $request->reference, $account->isSandbox);
@@ -493,9 +499,22 @@ class DhlExpressCarrier extends BaseCarrier
 
             throw CarrierException::unavailable("DHL answered without a waybill number. Look for reference {$request->number} in MyDHL+ before shipping again.");
         }
-        Shipments::booked($account->companyUuid, $request->reference, (string) $answer['shipmentTrackingNumber'], $answer);
+        $kept = $this->kept($request, $product);
+        Shipments::booked($account->companyUuid, $request->reference, (string) $answer['shipmentTrackingNumber'], $answer + ['_kept' => $kept]);
 
-        return $this->booking($answer, $request, $product, $isDeclarable);
+        return $this->booking($answer, $kept);
+    }
+
+    /**
+     * The booking DHL answered for a reference, when that answer reached this server and Pallet never heard of it.
+     * DHL itself cannot be asked by a sender's reference: a try it never answered stays unknown, and `book()` says so.
+     */
+    public function find(Account $account, string $reference): ?Booking
+    {
+        $known  = Shipments::find($account->companyUuid, $reference);
+        $answer = $known && $known->state === Shipments::BOOKED ? Shipments::answer($known) : [];
+
+        return $answer && isset($answer['_kept']) ? $this->booking($answer, (array) $answer['_kept']) : null;
     }
 
     public function book(Account $account, ShipmentRequest $request, Rate $rate): Booking
@@ -526,8 +545,7 @@ class DhlExpressCarrier extends BaseCarrier
     {
         $offset = preg_match('/^[+-]\d{2}:\d{2}$/', (string) ($event['GMTOffset'] ?? '')) ? $event['GMTOffset'] : '+00:00';
 
-        // in the application's own timezone: Pallet stores the clock time it is given
-        return rescue(fn () => Carbon::parse(trim(($event['date'] ?? '') . 'T' . ($event['time'] ?? '00:00:00')) . $offset)->setTimezone(config('app.timezone', 'UTC')), now(), false);
+        return rescue(fn () => Carbon::parse(trim(($event['date'] ?? '') . 'T' . ($event['time'] ?? '00:00:00')) . $offset), now(), false);
     }
 
     public function track(Account $account, Booking $booking): Tracking
@@ -577,6 +595,8 @@ class DhlExpressCarrier extends BaseCarrier
             default                            => end($events)->status,
         };
         $arrives = rescue(fn () => empty($shipment['estimatedDeliveryDate']) ? null : Carbon::parse((string) $shipment['estimatedDeliveryDate']), null, false);
+        // the signed paper, once it is there; DHL not having it yet is no reason to lose the status
+        $paper = $status === TrackingStatus::DELIVERED ? rescue(fn () => $this->proofOfDelivery($account, $booking->reference), null, false) : null;
 
         return new Tracking(
             status: $status,
@@ -586,6 +606,7 @@ class DhlExpressCarrier extends BaseCarrier
             trackingUrl: $this->trackingUrl($booking->reference),
             reference: $booking->reference,
             trackingNumber: $booking->reference,
+            documents: $paper ? [new Label(Label::PDF, $paper, null, null, $booking->reference, Label::PROOF)] : [],
         );
     }
 
@@ -613,15 +634,16 @@ class DhlExpressCarrier extends BaseCarrier
             if (!$booking instanceof Booking) {
                 continue;
             }
-            $packages = array_values(array_filter((array) ($booking->meta['packages'] ?? []), 'is_array'));
+            $asked    = $booking->request;
+            $packages = $asked ? self::packages($asked) : [];
             if (!$packages) {
                 throw CarrierException::refused("The booking {$booking->reference} does not say how heavy its parcels are, so DHL cannot be asked to collect it from here. Book the pickup in MyDHL+.");
             }
             $details[] = array_filter([
                 'productCode'            => (string) ($booking->meta['product'] ?? $booking->service ?? 'P'),
                 'isCustomsDeclarable'    => (bool) ($booking->meta['is_declarable'] ?? false),
-                'declaredValue'          => data_get($booking->meta, 'declared.value'),
-                'declaredValueCurrency'  => data_get($booking->meta, 'declared.currency'),
+                'declaredValue'          => $asked && ($booking->meta['is_declarable'] ?? false) ? $this->major(max(1, $asked->value()), $asked->currency) : null,
+                'declaredValueCurrency'  => $asked && ($booking->meta['is_declarable'] ?? false) ? strtoupper($asked->currency) : null,
                 'unitOfMeasurement'      => 'metric',
                 'shipmentTrackingNumber' => $booking->reference,
                 'packages'               => $packages,
@@ -697,8 +719,8 @@ class DhlExpressCarrier extends BaseCarrier
     /* ── Proof of delivery ────────────────────────────────────────────── */
 
     /**
-     * DHL's electronic proof of delivery as a PDF, once the shipment is delivered. Pallet's contract has no place for
-     * such a paper yet, so nothing in Pallet calls this: it is here for the extension's own use.
+     * DHL's electronic proof of delivery as a PDF, once the shipment is delivered. `track()` hands it to Pallet as a
+     * paper of the shipment.
      *
      * @return ?string the PDF's bytes
      */
