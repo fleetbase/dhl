@@ -1,0 +1,37 @@
+#!/bin/bash
+# Runs this extension's tests against Pallet's carrier framework: a copy of Pallet's server with its vendor folder
+# (Laravel, Testbench, Pest, core-api, fleetops), this extension beside it, on SQLite. Nothing is installed, no
+# network is used (every carrier call is faked), and the dev database is not touched.
+#
+#   server/tests/lab.sh                  all tests of this extension
+#   server/tests/lab.sh --filter=webhook
+#
+# LAB is the lab's folder; VENDOR a folder with Pallet's installed dev dependencies to clone when the lab is new
+# (make one with `composer install` in a copy of packages/pallet).
+set -e
+HERE="$(cd "$(dirname "$0")/../.." && pwd)"
+NAME="$(basename "$HERE")"
+P="$(dirname "$HERE")"
+LAB="${LAB:-/private/tmp/claude-501/s/521864926778/scratchpad/carrier-lab}"
+VENDOR="${VENDOR:-/private/tmp/claude-501/s/301016115680/scratchpad/phptest}"
+if [ ! -d "$LAB/server_vendor" ]; then
+    [ -d "$VENDOR/server_vendor" ] || { echo "No vendor folder to clone at $VENDOR: set VENDOR to a copy of packages/pallet after composer install."; exit 1; }
+    mkdir -p "$LAB"; cp -Rc "$VENDOR/server_vendor" "$LAB/server_vendor"; cp "$VENDOR/composer.json" "$VENDOR/composer.lock" "$VENDOR/phpunit.xml.dist" "$LAB/"; ln -sfn server_vendor "$LAB/vendor"
+fi
+# one run at a time in this lab
+L="$LAB/pest.lock"; while ! mkdir "$L" 2>/dev/null; do sleep 3; done; trap 'rmdir "$L"' EXIT
+cd "$LAB"
+rsync -a --delete "$P/pallet/server/" server/
+mkdir -p "ext/$NAME"
+rsync -a --delete "$HERE/server/" "ext/$NAME/server/"
+python3 - "$NAME" <<'PY'
+import json, sys
+name = sys.argv[1]
+c = json.load(open('composer.json'))
+c['autoload']['psr-4']['Fleetbase\\' + name.capitalize() + '\\'] = 'ext/' + name + '/server/src/'
+json.dump(c, open('composer.json', 'w'), indent=2)
+PY
+composer dump-autoload -q 2>/dev/null
+# the tests run from inside Pallet's test folder, where its Pest.php gives them Pallet's test case and helpers
+rsync -a --delete --exclude lab.sh "$HERE/server/tests/" "server/tests/Ext-$NAME/"
+php -d error_reporting="E_ALL & ~E_DEPRECATED" -d xdebug.mode=off -d memory_limit=1G server_vendor/bin/pest --colors=never --test-directory server/tests "server/tests/Ext-$NAME" "$@" 2>&1

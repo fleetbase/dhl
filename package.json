@@ -1,0 +1,80 @@
+{
+    "name": "@fleetbase/dhl-engine",
+    "version": "0.1.0",
+    "description": "DHL Express for Fleetbase: rates, labels, customs papers, tracking, pickups and return labels for Pallet shipments",
+    "keywords": [
+        "fleetbase-extension",
+        "fleetbase",
+        "ember-addon",
+        "ember-engine",
+        "dhl",
+        "dhl-express",
+        "mydhl",
+        "carrier",
+        "pallet"
+    ],
+    "fleetbase": {
+        "route": "dhl"
+    },
+    "license": "UNLICENSED",
+    "private": true,
+    "author": "Fleetbase Pte Ltd <hello@fleetbase.io>",
+    "directories": {
+        "app": "app",
+        "addon": "addon",
+        "tests": "tests"
+    },
+    "scripts": {
+        "build": "ember build --environment=production",
+        "lint:js": "eslint . --cache",
+        "lint:hbs": "ember-template-lint .",
+        "start": "ember serve"
+    },
+    "dependencies": {
+        "@babel/core": "^7.23.2",
+        "@fleetbase/ember-core": "^0.3.8",
+        "@fleetbase/ember-ui": "^0.3.14",
+        "ember-auto-import": "^2.7.4",
+        "ember-cli-babel": "^8.2.0",
+        "ember-cli-htmlbars": "^6.3.0"
+    },
+    "devDependencies": {
+        "@ember/optional-features": "^2.0.0",
+        "@glimmer/component": "^1.1.2",
+        "@glimmer/tracking": "^1.1.2",
+        "ember-cli": "~5.4.1",
+        "ember-engines": "^0.9.0",
+        "ember-load-initializers": "^2.1.2",
+        "ember-resolver": "^11.0.1",
+        "ember-source": "~5.4.0",
+        "loader.js": "^4.7.0",
+        "webpack": "^5.89.0"
+    },
+    "peerDependencies": {
+        "ember-engines": "^0.9.0"
+    },
+    "engines": {
+        "node": ">= 18"
+    },
+    "ember": {
+        "edition": "octane"
+    },
+    "ember-addon": {
+        "configPath": "tests/dummy/config"
+    },
+    "prettier": {
+        "trailingComma": "es5",
+        "tabWidth": 4,
+        "semi": true,
+        "singleQuote": true,
+        "printWidth": 190,
+        "overrides": [
+            {
+                "files": "*.hbs",
+                "options": {
+                    "singleQuote": false
+                }
+            }
+        ]
+    }
+}
