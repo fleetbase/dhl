@@ -3,7 +3,7 @@
     "version": "0.1.0",
     "description": "DHL Express for Fleetbase: rates, labels, tracking, pickups and return labels through the MyDHL API, as a carrier of Pallet.",
     "keywords": ["fleetbase-extension", "dhl", "dhl-express", "mydhl", "carrier", "shipping", "pallet"],
-    "license": "proprietary",
+    "license": "AGPL-3.0-or-later",
     "require": {
         "php": "^8.1",
         "fleetbase/core-api": "*"
