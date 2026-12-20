@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-    Parcel carrier · MyDHL API · Extension of <a href="https://github.com/fleetbase/pallet">Pallet</a>
+    Parcel carrier · MyDHL API · Carrier extension for <a href="https://github.com/fleetbase/fleetbase">Fleetbase</a>
 </p>
 
 ---
@@ -28,18 +28,16 @@ Adds DHL Express (MyDHL API) to Pallet as a shipping carrier: rates per DHL prod
 
 ## Requirements
 
-- Fleetbase (`fleetbase/core-api`)
+- Fleetbase with the carrier framework in `fleetbase/core-api` (`Fleetbase\Carriers`)
 - PHP 8.1 or above
 - Node.js 22 and pnpm for the console half
 
-No other extension is required. The carrier shows up in each Fleetbase module that is installed and takes carriers from extensions:
+No other extension is required. The driver registers with Fleetbase's carrier framework, and the organization's DHL Express account is connected once and used by every module that books with carriers:
 
 | Module | Status |
 |---|---|
-| Pallet | Supported: the carrier ships sales orders through Pallet's carrier framework. |
-| Fleet-Ops | Not yet. Fleet-Ops takes third-party carriers only from its built-in list of integrated vendors; plugging extensions in is being designed. |
-
-Without Pallet the extension installs and does nothing.
+| Pallet | Supported: ships sales orders with the carrier. |
+| Fleet-Ops | Planned: dispatching orders to carriers is being designed on the same framework. |
 
 ## Install
 
@@ -90,7 +88,7 @@ The migration adds one table, `dhl_express_shipments`. Restart the console's dev
 |---|---|
 | `server/src/Api` | The MyDHL API client and its errors. Knows nothing of Pallet. |
 | `server/src/Support/Shipments.php` | Table `dhl_express_shipments`: which waybill a reference became, with DHL's answer (encrypted), so one shipment is never booked twice. No API key is kept in it. |
-| `server/src/Pallet/DhlExpressCarrier.php` | The carrier driver. Registered only when Pallet is installed. |
+| `server/src/Carrier/DhlExpressCarrier.php` | The carrier driver, registered with Fleetbase's carrier framework. Knows no module. |
 | `addon/` | Registers the carrier with Pallet's screens. It shows nothing of its own: Pallet draws everything from the driver's profile. |
 
 ## Tests
