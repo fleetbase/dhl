@@ -1,8 +1,20 @@
 # DHL Express for Fleetbase
 
-Adds DHL Express (MyDHL API) to Pallet as a shipping carrier: rates per DHL product, labels, customs papers, tracking, pickups and return labels.
+<p align="center">
+    <img src="assets/dhl-logo.svg" alt="DHL" width="300" />
+</p>
 
-Not open source. Keep this package out of the open-source repositories.
+<p align="center">
+    <strong>DHL Express for Fleetbase: rates, labels, customs papers, tracking, pickups and return labels in Pallet</strong>
+</p>
+
+<p align="center">
+    Parcel carrier · MyDHL API · Extension of <a href="https://github.com/fleetbase/pallet">Pallet</a>
+</p>
+
+---
+
+Adds DHL Express (MyDHL API) to Pallet as a shipping carrier: rates per DHL product, labels, customs papers, tracking, pickups and return labels.
 
 ## What it does
 
@@ -13,6 +25,40 @@ Not open source. Keep this package out of the open-source repositories.
 - **Pickup.** Asks DHL to collect a booked shipment at the warehouse in a time window on one day. The collection can be cancelled from the shipment, and is cancelled when the booking is voided.
 - **Return labels.** The customer is the shipper, the warehouse the receiver, billed to the import account; without a chosen product, the cheapest one DHL offers for the way back.
 - **Address check.** Whether DHL delivers to a postcode and city, with DHL's own spelling as a suggestion.
+
+## Requirements
+
+- Fleetbase with the Pallet extension (`fleetbase/pallet-api`, `@fleetbase/pallet-engine`) and its carrier framework
+- PHP 8.1 or above
+- Node.js 22 and pnpm for the console half
+
+## Install
+
+This repository holds both halves of the extension: the PHP package `fleetbase/dhl-api` (`server/`) and the Ember engine `@fleetbase/dhl-engine` (`addon/`).
+
+In a Fleetbase development checkout, clone it beside the other extensions and link it:
+
+```bash
+git clone git@github.com:fleetbase/dhl.git packages/dhl
+```
+
+```bash
+node scripts/package-linker.mjs enable dhl
+```
+
+```bash
+docker compose exec application composer update fleetbase/dhl-api
+```
+
+```bash
+docker compose exec application php artisan migrate
+```
+
+```bash
+cd console && pnpm install
+```
+
+The migration adds one table, `dhl_express_shipments`. Restart the console's dev server afterwards so it picks up the new engine. Pallet then lists the carrier under Settings → Carriers as `dhl-express`.
 
 ## Connect an account
 
@@ -44,8 +90,14 @@ Not open source. Keep this package out of the open-source repositories.
 server/tests/lab.sh
 ```
 
-Runs the tests inside a copy of Pallet's test setup (SQLite, no network): 43 tests against a fake of the MyDHL API that checks the fields DHL requires. See the script's header for the two folders it needs.
+Runs the tests inside a copy of Pallet's test setup (SQLite, no network): 43 tests against a fake of the MyDHL API that checks the fields DHL requires. The script needs Pallet beside this folder (`packages/pallet`) and, the first time, `VENDOR=` pointing at a copy of Pallet with its dev dependencies installed; see its header.
 
 ## Not checked against DHL
 
 DHL's developer site refuses automated reading, so the request and answer shapes come from a public PHP SDK written against MyDHL API specification 3.3.1, not from DHL's own pages. Nothing has been run against DHL's test system: no keys were used. From memory, and to be checked first in the sandbox: the meaning of each checkpoint code, the product code names, the label template names (`ECOM26_84_001`, `ECOM26_84_A4_001`, `ECOM26_A6_002`), the invoice template name (`COMMERCIAL_INVOICE_P_10`), the service codes for insurance (`II`) and signature (`SF`), what DHL answers for tracking before the first scan (taken to be 404), and how a return on an import account has to name its accounts, and DHL's export reason types for Pallet's "repair" (`temporary`), "personal" (`personal_belongings_or_personal_use`) and "other" (`permanent`).
+
+## License and trademarks
+
+Proprietary. Copyright Fleetbase Pte Ltd. This is a paid extension: do not publish it or copy it into the open-source Fleetbase repositories.
+
+DHL and the DHL logo are trademarks of Deutsche Post AG. They are used here only to name the service this extension connects to. This extension is not made, endorsed or supported by DHL.
