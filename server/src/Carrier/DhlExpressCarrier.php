@@ -64,12 +64,25 @@ class DhlExpressCarrier extends BaseCarrier
         'RT' => TrackingStatus::RETURNED,
     ];
 
+    /** The carrier's mark as a square image, read once from the extension's own assets. */
+    private static function logo(): ?string
+    {
+        static $logo = false;
+        if ($logo === false) {
+            $bytes = @file_get_contents(__DIR__ . '/../../../assets/dhl-icon.svg');
+            $logo  = $bytes ? 'data:image/svg+xml;base64,' . base64_encode($bytes) : null;
+        }
+
+        return $logo;
+    }
+
     public function profile(): CarrierProfile
     {
         return new CarrierProfile(
             key: self::KEY,
             name: 'DHL Express',
             kind: CarrierProfile::PARCEL,
+            logo: self::logo(),
             capabilities: [Capability::RATES, Capability::BOOK, Capability::LABELS, Capability::TRACK, Capability::PICKUP, Capability::PICKUP_CANCEL, Capability::RETURNS, Capability::ADDRESS, Capability::PROOF, Capability::CUSTOMS, Capability::MULTI_PARCEL],
             fields: [
                 Field::text('api_key', 'API key')->required()->help('The MyDHL API key DHL issued (its "username").'),
