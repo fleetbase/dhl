@@ -2,19 +2,19 @@
 
 use Fleetbase\Dhl\Api\DhlException;
 use Fleetbase\Dhl\Api\MyDhlClient;
-use Fleetbase\Dhl\Pallet\DhlExpressCarrier;
+use Fleetbase\Dhl\Carrier\DhlExpressCarrier;
 use Fleetbase\Dhl\Support\Shipments;
 use Fleetbase\Dhl\Tests\Fakes\FakeDhl;
-use Fleetbase\Pallet\Carriers\Account;
-use Fleetbase\Pallet\Carriers\Address;
-use Fleetbase\Pallet\Carriers\Booking;
-use Fleetbase\Pallet\Carriers\CarrierException;
-use Fleetbase\Pallet\Carriers\Carriers;
-use Fleetbase\Pallet\Carriers\Label;
-use Fleetbase\Pallet\Carriers\Parcel;
-use Fleetbase\Pallet\Carriers\ParcelItem;
-use Fleetbase\Pallet\Carriers\Rate;
-use Fleetbase\Pallet\Carriers\ShipmentRequest;
+use Fleetbase\Carriers\Account;
+use Fleetbase\Carriers\Address;
+use Fleetbase\Carriers\Booking;
+use Fleetbase\Carriers\CarrierException;
+use Fleetbase\Carriers\Carriers;
+use Fleetbase\Carriers\Label;
+use Fleetbase\Carriers\Parcel;
+use Fleetbase\Carriers\ParcelItem;
+use Fleetbase\Carriers\Rate;
+use Fleetbase\Carriers\ShipmentRequest;
 use Fleetbase\Pallet\Models\BinLocation;
 use Fleetbase\Pallet\Models\CarrierDocument;
 use Fleetbase\Pallet\Models\CarrierEvent;
@@ -148,7 +148,7 @@ test('dhl: connecting an account proves the key and secret with DHL, on the test
     $account = ($this->connect)();
     expect($account->status)->toBe('connected')->and($account->status_message)->toBe('Account 123456789 · test mode')
         ->and($this->api->calls)->toHaveCount(1)->and($this->api->calls[0])->toMatchArray([0 => 'GET', 1 => 'address-validate', 4 => true])
-        ->and(DB::table('pallet_carrier_accounts')->where('uuid', $account->uuid)->value('credentials'))->not->toContain('dhl_secret')->and(json_encode(CarrierAccounts::shape($account)))->not->toContain('dhl_secret');
+        ->and(DB::table('carrier_accounts')->where('uuid', $account->uuid)->value('credentials'))->not->toContain('dhl_secret')->and(json_encode(CarrierAccounts::shape($account)))->not->toContain('dhl_secret');
     Http::assertSent(fn ($request) => $request->hasHeader('x-version', MyDhlClient::VERSION) && Str::isUuid($request->header('Message-Reference')[0]) && $request->header('Authorization')[0] === 'Basic ' . base64_encode('dhl_key:dhl_secret'));
 
     $wrong = CarrierAccounts::save(['values' => ['api_secret' => 'nope']], $account->public_id);
@@ -422,7 +422,7 @@ test('dhl: a pickup is asked for with what the booking kept about its parcels', 
         ->and(($this->caught)(fn () => $this->driver->schedulePickup(($this->account)(), $here, [$kept], now($zone)->addDay()->setTime(16, 0), now($zone)->addDays(2)->setTime(9, 0)))->getMessage())->toContain('within one day')
         ->and(($this->caught)(fn () => $this->driver->schedulePickup(($this->account)(), $here, [new Booking('1')], now($zone)->addDay()->setTime(10, 0), now($zone)->addDay()->setTime(16, 0)))->getMessage())->toContain('does not say how heavy its parcels are');
     // a collection is taken back in the name of the sender
-    $this->driver->cancelPickup(($this->account)(), new \Fleetbase\Pallet\Carriers\Pickup('PRG261218002'), new Booking('1234567891', request: new \Fleetbase\Pallet\Carriers\ShipmentRequest('r-1', 'SO-1', $here, $here, [], 'SGD')));
+    $this->driver->cancelPickup(($this->account)(), new \Fleetbase\Carriers\Pickup('PRG261218002'), new Booking('1234567891', request: new \Fleetbase\Carriers\ShipmentRequest('r-1', 'SO-1', $here, $here, [], 'SGD')));
     expect($this->api->called('DELETE pickups/PRG261218002')[0][3])->toBe(['requestorName' => 'Ship DC', 'reason' => 'Not needed any more']);
 });
 

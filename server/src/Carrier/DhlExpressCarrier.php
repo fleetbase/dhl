@@ -1,29 +1,29 @@
 <?php
 
-namespace Fleetbase\Dhl\Pallet;
+namespace Fleetbase\Dhl\Carrier;
 
 use Fleetbase\Dhl\Api\DhlException;
 use Fleetbase\Dhl\Api\MyDhlClient;
 use Fleetbase\Dhl\Support\Shipments;
-use Fleetbase\Pallet\Carriers\Account;
-use Fleetbase\Pallet\Carriers\Address;
-use Fleetbase\Pallet\Carriers\AddressCheck;
-use Fleetbase\Pallet\Carriers\BaseCarrier;
-use Fleetbase\Pallet\Carriers\Booking;
-use Fleetbase\Pallet\Carriers\Capability;
-use Fleetbase\Pallet\Carriers\CarrierException;
-use Fleetbase\Pallet\Carriers\CarrierProfile;
-use Fleetbase\Pallet\Carriers\Field;
-use Fleetbase\Pallet\Carriers\Label;
-use Fleetbase\Pallet\Carriers\Parcel;
-use Fleetbase\Pallet\Carriers\ParcelItem;
-use Fleetbase\Pallet\Carriers\Pickup;
-use Fleetbase\Pallet\Carriers\Rate;
-use Fleetbase\Pallet\Carriers\Requirement;
-use Fleetbase\Pallet\Carriers\ShipmentRequest;
-use Fleetbase\Pallet\Carriers\Tracking;
-use Fleetbase\Pallet\Carriers\TrackingEvent;
-use Fleetbase\Pallet\Carriers\TrackingStatus;
+use Fleetbase\Carriers\Account;
+use Fleetbase\Carriers\Address;
+use Fleetbase\Carriers\AddressCheck;
+use Fleetbase\Carriers\BaseCarrier;
+use Fleetbase\Carriers\Booking;
+use Fleetbase\Carriers\Capability;
+use Fleetbase\Carriers\CarrierException;
+use Fleetbase\Carriers\CarrierProfile;
+use Fleetbase\Carriers\Field;
+use Fleetbase\Carriers\Label;
+use Fleetbase\Carriers\Parcel;
+use Fleetbase\Carriers\ParcelItem;
+use Fleetbase\Carriers\Pickup;
+use Fleetbase\Carriers\Rate;
+use Fleetbase\Carriers\Requirement;
+use Fleetbase\Carriers\ShipmentRequest;
+use Fleetbase\Carriers\Tracking;
+use Fleetbase\Carriers\TrackingEvent;
+use Fleetbase\Carriers\TrackingStatus;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 

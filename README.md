@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-    Parcel carrier · MyDHL API · Extension of <a href="https://github.com/fleetbase/pallet">Pallet</a>
+    Parcel carrier · MyDHL API · Carrier extension for <a href="https://github.com/fleetbase/fleetbase">Fleetbase</a>
 </p>
 
 ---
@@ -28,9 +28,16 @@ Adds DHL Express (MyDHL API) to Pallet as a shipping carrier: rates per DHL prod
 
 ## Requirements
 
-- Fleetbase with the Pallet extension (`fleetbase/pallet-api`, `@fleetbase/pallet-engine`) and its carrier framework
+- Fleetbase 0.10.0 or above (the carrier framework in `fleetbase/core-api`, `Fleetbase\Carriers`)
 - PHP 8.1 or above
 - Node.js 22 and pnpm for the console half
+
+No other extension is required. The driver registers with Fleetbase's carrier framework, and the organization's DHL Express account is connected once and used by every module that books with carriers:
+
+| Module | Status |
+|---|---|
+| Pallet | Supported: ships sales orders with the carrier. |
+| Fleet-Ops | Planned: dispatching orders to carriers is being designed on the same framework. |
 
 ## Install
 
@@ -81,7 +88,7 @@ The migration adds one table, `dhl_express_shipments`. Restart the console's dev
 |---|---|
 | `server/src/Api` | The MyDHL API client and its errors. Knows nothing of Pallet. |
 | `server/src/Support/Shipments.php` | Table `dhl_express_shipments`: which waybill a reference became, with DHL's answer (encrypted), so one shipment is never booked twice. No API key is kept in it. |
-| `server/src/Pallet/DhlExpressCarrier.php` | The carrier driver. Registered only when Pallet is installed. |
+| `server/src/Carrier/DhlExpressCarrier.php` | The carrier driver, registered with Fleetbase's carrier framework. Knows no module. |
 | `addon/` | Registers the carrier with Pallet's screens. It shows nothing of its own: Pallet draws everything from the driver's profile. |
 
 ## Tests
@@ -98,6 +105,6 @@ DHL's developer site refuses automated reading, so the request and answer shapes
 
 ## License and trademarks
 
-Proprietary. Copyright Fleetbase Pte Ltd. This is a paid extension: do not publish it or copy it into the open-source Fleetbase repositories.
+Licensed under the GNU Affero General Public License v3.0 or later. See [LICENSE.md](LICENSE.md).
 
 DHL and the DHL logo are trademarks of Deutsche Post AG. They are used here only to name the service this extension connects to. This extension is not made, endorsed or supported by DHL.
