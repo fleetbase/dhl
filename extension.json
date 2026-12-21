@@ -2,7 +2,7 @@
     "name": "fleetbase/dhl",
     "version": "0.1.0",
     "description": "DHL Express for Fleetbase: rates, labels, customs papers, tracking, pickups and return labels for Pallet shipments",
-    "license": "proprietary",
+    "license": "AGPL-3.0-or-later",
     "author": "Fleetbase Pte Ltd <hello@fleetbase.io>",
     "engine": "package.json",
     "api": "composer.json"

@@ -16,7 +16,7 @@
     "fleetbase": {
         "route": "dhl"
     },
-    "license": "UNLICENSED",
+    "license": "AGPL-3.0-or-later",
     "private": true,
     "author": "Fleetbase Pte Ltd <hello@fleetbase.io>",
     "directories": {
