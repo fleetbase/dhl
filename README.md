@@ -29,7 +29,7 @@ Adds DHL Express (MyDHL API) to Pallet as a shipping carrier: rates per DHL prod
 ## Requirements
 
 - Fleetbase 0.10.0 or above (the carrier framework in `fleetbase/core-api`, `Fleetbase\Carriers`)
-- PHP 8.1 or above
+- PHP 8.2 or above
 - Node.js 22 and pnpm for the console half
 
 No other extension is required. The driver registers with Fleetbase's carrier framework, and the organization's DHL Express account is connected once and used by every module that books with carriers:
@@ -37,7 +37,7 @@ No other extension is required. The driver registers with Fleetbase's carrier fr
 | Module | Status |
 |---|---|
 | Pallet | Supported: ships sales orders with the carrier. |
-| Fleet-Ops | Planned: dispatching orders to carriers is being designed on the same framework. |
+| Fleet-Ops | Supported: sends orders to the carrier (Connectivity → Carriers, and "Send to a carrier" on the order form). |
 
 ## Install
 
