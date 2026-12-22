@@ -1,6 +1,6 @@
 {
     "name": "@fleetbase/dhl-engine",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "DHL Express for Fleetbase: rates, labels, customs papers, tracking, pickups and return labels as a carrier of Fleetbase",
     "keywords": [
         "fleetbase-extension",

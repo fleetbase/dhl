@@ -1,6 +1,6 @@
 {
     "name": "fleetbase/dhl-api",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "DHL Express for Fleetbase: rates, labels, tracking, pickups and return labels through the MyDHL API, as a carrier of Fleetbase.",
     "keywords": [
         "fleetbase-extension",
