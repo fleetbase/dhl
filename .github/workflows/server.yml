@@ -1,0 +1,46 @@
+name: PHP CI
+
+# Checks the API half (the Composer package). Nothing is published from here: the package is
+# distributed through the Fleetbase Extensions Registry by registry.yml, never to Packagist.
+
+on:
+  push:
+    branches: [ main ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ main, release/v*, dev-v* ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.4'
+        extensions: mbstring, xml, gd, zip, pdo_mysql, sockets, intl, bcmath, gmp
+        coverage: none
+
+    - name: Update and Install additional packages
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libzip-dev libgd-dev libfreetype6-dev libjpeg-dev libpng-dev imagemagick libmagickwand-dev libmemcached-dev libgeos-dev libgmp-dev default-mysql-client libicu-dev
+
+    - name: Validate composer.json
+      run: composer validate
+
+    - name: Install dependencies
+      run: composer install --prefer-dist --no-progress
+
+    - name: Code style
+      run: composer test:lint
+
+    - name: Static analysis
+      run: composer test:types
+
+    # The tests run inside Pallet's test setup (server/tests/lab.sh), which CI does not have yet.
