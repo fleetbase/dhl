@@ -1,10 +1,5 @@
 <?php
 
-use Fleetbase\Dhl\Api\DhlException;
-use Fleetbase\Dhl\Api\MyDhlClient;
-use Fleetbase\Dhl\Carrier\DhlExpressCarrier;
-use Fleetbase\Dhl\Support\Shipments;
-use Fleetbase\Dhl\Tests\Fakes\FakeDhl;
 use Fleetbase\Carriers\Account;
 use Fleetbase\Carriers\Address;
 use Fleetbase\Carriers\Booking;
@@ -15,6 +10,11 @@ use Fleetbase\Carriers\Parcel;
 use Fleetbase\Carriers\ParcelItem;
 use Fleetbase\Carriers\Rate;
 use Fleetbase\Carriers\ShipmentRequest;
+use Fleetbase\Dhl\Api\DhlException;
+use Fleetbase\Dhl\Api\MyDhlClient;
+use Fleetbase\Dhl\Carrier\DhlExpressCarrier;
+use Fleetbase\Dhl\Support\Shipments;
+use Fleetbase\Dhl\Tests\Fakes\FakeDhl;
 use Fleetbase\Pallet\Models\BinLocation;
 use Fleetbase\Pallet\Models\CarrierDocument;
 use Fleetbase\Pallet\Models\CarrierEvent;
@@ -78,7 +78,7 @@ beforeEach(function () {
         $bin     = BinLocation::create(['company_uuid' => $this->company, 'warehouse_uuid' => $this->warehouse->uuid, 'bin_number' => 'B-' . Str::random(4), 'barcode' => 'BIN-' . Str::random(6)]);
         $row     = Inventory::create(['company_uuid' => $this->company, 'product_uuid' => $product->uuid, 'warehouse_uuid' => $this->warehouse->uuid, 'bin_location_uuid' => $bin->uuid, 'quantity' => 8, 'reserved_quantity' => 0, 'available_quantity' => 8, 'status' => 'active', 'unit_cost' => 300]);
         $order   = SalesOrder::create(['company_uuid' => $this->company, 'warehouse_uuid' => $this->warehouse->uuid, 'currency' => 'SGD', 'status' => 'confirmed', 'allow_partial' => true, 'order_number' => 'SO-' . Str::upper(Str::random(8)),
-            'ship_to'      => $shipTo + ['name' => 'Erika Muster', 'company' => 'Muster GmbH', 'line' => 'Invalidenstrasse 116', 'city' => 'Berlin', 'postcode' => '10115', 'country' => 'DE', 'phone' => '+493012345678', 'email' => 'erika@example.com']]);
+            'ship_to'                                 => $shipTo + ['name' => 'Erika Muster', 'company' => 'Muster GmbH', 'line' => 'Invalidenstrasse 116', 'city' => 'Berlin', 'postcode' => '10115', 'country' => 'DE', 'phone' => '+493012345678', 'email' => 'erika@example.com']]);
         SalesOrderItem::create(['company_uuid' => $this->company, 'sales_order_uuid' => $order->uuid, 'product_uuid' => $product->uuid, 'warehouse_uuid' => $this->warehouse->uuid, 'quantity' => 5, 'quantity_fulfilled' => 0, 'unit_price' => 1000, 'status' => 'pending']);
         $list = PickList::where('uuid', Picking::make([$order->uuid])['lists'][0]['uuid'])->first();
         Picking::start($list);
@@ -208,7 +208,7 @@ test('dhl: several parcels are one request, inside the EU nothing is declared, a
 test('dhl: rates are refused in plain words when something DHL needs is missing', function () {
     ($this->connect)();
     [$order] = ($this->packed)(['phone' => null, 'city' => null], [], ['length' => null, 'width' => null, 'height' => null]);
-    $said = ($this->rates)($order)['failures'][0];
+    $said    = ($this->rates)($order)['failures'][0];
     expect($said['kind'])->toBe('missing')->and($said['message'])->toContain('has no length, width and height')->toContain('The ship-to address has no city')->toContain('has no phone number')->and($this->api->called('POST rates'))->toBe([]);
     // the warehouse without a phone number
     [$fine] = ($this->packed)();
@@ -221,10 +221,10 @@ test('dhl: rates are refused in plain words when something DHL needs is missing'
 test('dhl: booking a rate makes the shipment at DHL once, with waybill, label, invoice, price and tracking page', function () {
     ($this->connect)();
     [$order, $row] = ($this->packed)();
-    $shipment = ($this->ship)($order);
-    $shown    = Shipping::show($shipment)['booking'];
-    $sent     = $this->api->called('POST shipments');
-    $body     = $sent[0][2];
+    $shipment      = ($this->ship)($order);
+    $shown         = Shipping::show($shipment)['booking'];
+    $sent          = $this->api->called('POST shipments');
+    $body          = $sent[0][2];
     expect($shipment)->status->toBe('shipped')->carrier->toBe('DHL Express')->service->toBe('Express Worldwide')->currency->toBe('SGD')->carrier_kind->toBe('parcel')->carrier_state->toBe('booked')->carrier_status->toBe('pending')
         // what DHL charged, not what it quoted
         ->and((int) $shipment->price)->toBe(8610)->and($shipment->carrier_reference)->toBe('1234567891')->and($shipment->tracking_number)->toBe('1234567891')
@@ -314,16 +314,16 @@ test('dhl: a long street is spread over DHL’s lines, and what DHL refuses is s
         ->and($this->api->called('POST shipments')[0][2]['customerDetails']['receiverDetails']['contactInformation'])->toMatchArray(['companyName' => 'Erika Muster', 'fullName' => 'Erika Muster']);
 
     $this->api->fails['POST shipments'] = FakeDhl::error(422, 'Multiple problems found, see Additional Details', ['#/customerDetails/receiverDetails/postalAddress/postalCode: expected minLength: 1, actual: 0', '8009: Requested product(s) not available at destination']);
-    $said = ($this->caught)(fn () => $this->driver->book(($this->account)(), ($this->request)(), new Rate('P', 'Express Worldwide', 8450, 'SGD')));
+    $said                               = ($this->caught)(fn () => $this->driver->book(($this->account)(), ($this->request)(), new Rate('P', 'Express Worldwide', 8450, 'SGD')));
     expect($said)->kind->toBe('refused')->and($said->getMessage())->toBe('DHL refused: expected minLength: 1, actual: 0; Requested product(s) not available at destination.')
         ->and($said->context['details'][0])->toContain('postalCode')->and(DB::table('dhl_express_shipments')->where('state', '!=', 'booked')->count())->toBe(0);
 });
 
 test('dhl: when DHL does not answer a booking, nobody says "booked" and the same shipment is not booked blindly again', function () {
-    $request = ($this->request)();
-    $rate    = new Rate('P', 'Express Worldwide', 8450, 'SGD');
+    $request                            = ($this->request)();
+    $rate                               = new Rate('P', 'Express Worldwide', 8450, 'SGD');
     $this->api->fails['POST shipments'] = 'timeout';
-    $said = ($this->caught)(fn () => $this->driver->book(($this->account)(), $request, $rate));
+    $said                               = ($this->caught)(fn () => $this->driver->book(($this->account)(), $request, $rate));
     expect($said)->kind->toBe('unavailable')->and($said->getMessage())->toContain('not known whether the shipment was booked')->and(DB::table('dhl_express_shipments')->value('state'))->toBe('unknown');
     $this->api->fails = [];
     expect(($this->caught)(fn () => $this->driver->book(($this->account)(), $request, $rate))->getMessage())->toContain('An earlier try to book this with DHL got no answer')->and($this->api->shipments)->toBe([])
@@ -331,7 +331,7 @@ test('dhl: when DHL does not answer a booking, nobody says "booked" and the same
 
     // through Pallet: a refusal books nothing and the cartons wait; then it works
     ($this->connect)();
-    [$order, $row] = ($this->packed)();
+    [$order, $row]                      = ($this->packed)();
     $this->api->fails['POST shipments'] = FakeDhl::error(400, '998: The account number supplied is invalid or not allowed for this request');
     expect(fn () => ($this->ship)($order))->toThrow(RuntimeException::class, 'DHL Express: DHL refused: The account number supplied is invalid or not allowed for this request.')->and((int) $row->fresh()->quantity)->toBe(8);
     $this->api->fails = [];
@@ -340,7 +340,7 @@ test('dhl: when DHL does not answer a booking, nobody says "booked" and the same
 
 test('dhl: a booking cannot be cancelled through DHL’s API, and Pallet says what to do instead', function () {
     ($this->connect)();
-    [$order] = ($this->packed)();
+    [$order]  = ($this->packed)();
     $shipment = ($this->ship)($order);
     expect(fn () => CarrierShipping::void($shipment->fresh()))->toThrow(RuntimeException::class, 'DHL Express does not cancel bookings from here. Cancel it with DHL Express, then say here that it was cancelled.')
         ->and(($this->caught)(fn () => $this->driver->cancel(($this->account)(), new Booking('1234567891'))))->kind->toBe('unsupported');
@@ -353,7 +353,7 @@ test('dhl: a booking cannot be cancelled through DHL’s API, and Pallet says wh
 
 test('dhl: each checkpoint code has one meaning in Pallet', function (string $code, string $status) {
     $this->api->tracking['900'] = ['shipmentTrackingNumber' => '900', 'status' => 'Success', 'events' => [FakeDhl::event($code, 'Something happened', '2026-12-18', '09:00:00')]];
-    $tracking = $this->driver->track(($this->account)(), new Booking('900'));
+    $tracking                   = $this->driver->track(($this->account)(), new Booking('900'));
     expect($tracking->status)->toBe($status)->and($tracking->events[0])->code->toBe($code)->status->toBe($status)->id->toBe('900:' . Carbon\Carbon::parse('2026-12-18T09:00:00+08:00')->timestamp . ":{$code}");
 })->with([
     ['PU', 'in_transit'], ['PL', 'in_transit'], ['DF', 'in_transit'], ['AF', 'in_transit'], ['AR', 'in_transit'], ['CC', 'in_transit'], ['CR', 'in_transit'], ['TR', 'in_transit'], ['ZZ', 'in_transit'],
@@ -362,7 +362,7 @@ test('dhl: each checkpoint code has one meaning in Pallet', function (string $co
 
 test('dhl: asking DHL follows the shipment from the label to the signature', function () {
     ($this->connect)();
-    [$order] = ($this->packed)();
+    [$order]  = ($this->packed)();
     $shipment = ($this->ship)($order);
     $awb      = $shipment->carrier_reference;
     // DHL knows nothing yet: that is "not handed over", not an error
@@ -384,7 +384,7 @@ test('dhl: asking DHL follows the shipment from the label to the signature', fun
     $this->api->tracking[$awb]['events'][] = FakeDhl::event('WC', 'Shipment is out with courier for delivery', '2026-12-20', '08:10:00', 'BERLIN - GERMANY', '+01:00');
     expect(CarrierTracking::poll($shipment->fresh(), false)->carrier_status)->toBe('out_for_delivery');
     $this->api->tracking[$awb]['events'][] = FakeDhl::event('OK', 'Delivered', '2026-12-20', '11:42:00', 'BERLIN - GERMANY', '+01:00', 'E MUSTER');
-    $done = CarrierTracking::poll($shipment->fresh(), false);
+    $done                                  = CarrierTracking::poll($shipment->fresh(), false);
     CarrierTracking::poll($shipment->fresh(), false);
     expect($done)->carrier_status->toBe('delivered')->status->toBe('delivered')->and(data_get($done->carrier_data, 'proof.signed_by'))->toBe('E MUSTER')
         ->and(CarrierEvent::where('shipment_uuid', $shipment->uuid)->where('source', 'poll')->count())->toBe(5);
@@ -395,8 +395,8 @@ test('dhl: asking DHL follows the shipment from the label to the signature', fun
         ->and($this->api->called("GET shipments/{$awb}/proof-of-delivery")[0][3])->toMatchArray(['shipperAccountNumber' => '123456789']);
 
     // DHL down while asking: said in words
-    [$other] = ($this->packed)();
-    $second  = ($this->ship)($other);
+    [$other]                             = ($this->packed)();
+    $second                              = ($this->ship)($other);
     $this->api->fails['GET shipments/*'] = [500, []];
     expect(fn () => CarrierTracking::poll($second->fresh(), false))->toThrow(RuntimeException::class, 'DHL Express: DHL did not answer. Try again in a moment.');
 });
@@ -405,7 +405,7 @@ test('dhl: asking DHL follows the shipment from the label to the signature', fun
 
 test('dhl: a pickup is asked for with what the booking kept about its parcels', function () {
     ($this->connect)();
-    [$order] = ($this->packed)();
+    [$order]  = ($this->packed)();
     $shipment = ($this->ship)($order);
     $from     = now('Asia/Singapore')->addDay()->setTime(14, 0);
     $with     = CarrierShipping::pickup($shipment->fresh(), ['from' => $from->toIso8601String(), 'until' => $from->copy()->setTime(18, 0)->toIso8601String(), 'note' => 'Ring at dock 2']);
@@ -422,7 +422,7 @@ test('dhl: a pickup is asked for with what the booking kept about its parcels', 
         ->and(($this->caught)(fn () => $this->driver->schedulePickup(($this->account)(), $here, [$kept], now($zone)->addDay()->setTime(16, 0), now($zone)->addDays(2)->setTime(9, 0)))->getMessage())->toContain('within one day')
         ->and(($this->caught)(fn () => $this->driver->schedulePickup(($this->account)(), $here, [new Booking('1')], now($zone)->addDay()->setTime(10, 0), now($zone)->addDay()->setTime(16, 0)))->getMessage())->toContain('does not say how heavy its parcels are');
     // a collection is taken back in the name of the sender
-    $this->driver->cancelPickup(($this->account)(), new \Fleetbase\Carriers\Pickup('PRG261218002'), new Booking('1234567891', request: new \Fleetbase\Carriers\ShipmentRequest('r-1', 'SO-1', $here, $here, [], 'SGD')));
+    $this->driver->cancelPickup(($this->account)(), new Fleetbase\Carriers\Pickup('PRG261218002'), new Booking('1234567891', request: new ShipmentRequest('r-1', 'SO-1', $here, $here, [], 'SGD')));
     expect($this->api->called('DELETE pickups/PRG261218002')[0][3])->toBe(['requestorName' => 'Ship DC', 'reason' => 'Not needed any more']);
 });
 
@@ -471,7 +471,7 @@ test('dhl: an address is checked against the places DHL delivers to', function (
 
 test('dhl: DHL’s errors become Pallet’s kinds, in words a person can act on', function (int $status, array|string $body, string $kind, string $words) {
     $this->api->fails['POST rates'] = is_string($body) ? $body : [$status, $body];
-    $said = ($this->caught)(fn () => $this->driver->rates(($this->account)(), ($this->request)()));
+    $said                           = ($this->caught)(fn () => $this->driver->rates(($this->account)(), ($this->request)()));
     expect($said)->not->toBeNull()->and($said->kind)->toBe($kind)->and($said->getMessage())->toContain($words)->and($said->getMessage())->not->toContain('dhl_secret');
 })->with([
     'wrong keys'            => [401, ['reasons' => [['msg' => 'Invalid Credentials']]], 'credentials', 'did not accept the API key and secret'],

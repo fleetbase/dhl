@@ -2,9 +2,6 @@
 
 namespace Fleetbase\Dhl\Carrier;
 
-use Fleetbase\Dhl\Api\DhlException;
-use Fleetbase\Dhl\Api\MyDhlClient;
-use Fleetbase\Dhl\Support\Shipments;
 use Fleetbase\Carriers\Account;
 use Fleetbase\Carriers\Address;
 use Fleetbase\Carriers\AddressCheck;
@@ -24,6 +21,9 @@ use Fleetbase\Carriers\ShipmentRequest;
 use Fleetbase\Carriers\Tracking;
 use Fleetbase\Carriers\TrackingEvent;
 use Fleetbase\Carriers\TrackingStatus;
+use Fleetbase\Dhl\Api\DhlException;
+use Fleetbase\Dhl\Api\MyDhlClient;
+use Fleetbase\Dhl\Support\Shipments;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -69,7 +69,7 @@ class DhlExpressCarrier extends BaseCarrier
     {
         static $logo = false;
         if ($logo === false) {
-            $bytes = @file_get_contents(__DIR__ . '/../../../assets/dhl-icon.svg');
+            $bytes = @file_get_contents(__DIR__ . '/../../assets/dhl-icon.svg');
             $logo  = $bytes ? 'data:image/svg+xml;base64,' . base64_encode($bytes) : null;
         }
 
@@ -93,8 +93,8 @@ class DhlExpressCarrier extends BaseCarrier
             // DHL's global product codes; the rates name each product as DHL does for the lane
             services: [
                 ['code' => 'P', 'name' => 'Express Worldwide'], ['code' => 'D', 'name' => 'Express Worldwide (documents)'], ['code' => 'U', 'name' => 'Express Worldwide (EU)'], ['code' => 'N', 'name' => 'Express Domestic'],
-                ['code' => 'Y', 'name' => 'Express 12:00'], ['code' => 'T', 'name' => 'Express 12:00 (documents)'], ['code' => 'E', 'name' => 'Express 9:00'], ['code' => 'K', 'name' => 'Express 9:00 (documents)'],
-                ['code' => 'H', 'name' => 'Economy Select'], ['code' => 'W', 'name' => 'Economy Select (EU)'], ['code' => '1', 'name' => 'Express Domestic 12:00'], ['code' => 'I', 'name' => 'Express Domestic 9:00'], ['code' => 'G', 'name' => 'Domestic Economy Select'],
+                ['code' => 'Y', 'name' => 'Express 12:00'], ['code'     => 'T', 'name' => 'Express 12:00 (documents)'], ['code' => 'E', 'name' => 'Express 9:00'], ['code' => 'K', 'name' => 'Express 9:00 (documents)'],
+                ['code' => 'H', 'name' => 'Economy Select'], ['code'    => 'W', 'name' => 'Economy Select (EU)'], ['code' => '1', 'name' => 'Express Domestic 12:00'], ['code' => 'I', 'name' => 'Express Domestic 9:00'], ['code' => 'G', 'name' => 'Domestic Economy Select'],
             ],
             // postcodes are not asked for: Hong Kong, the Emirates and others have none
             requires: [Requirement::PARCEL_WEIGHT, Requirement::PARCEL_DIMENSIONS, Requirement::FROM_CITY, Requirement::FROM_PHONE, Requirement::TO_CITY, Requirement::TO_PHONE],
@@ -125,9 +125,7 @@ class DhlExpressCarrier extends BaseCarrier
     {
         $number = preg_replace('/\s+/', '', (string) $account->credential($isImport ? 'import_account_number' : 'account_number', ''));
         if ($number === '') {
-            throw $isImport
-                ? CarrierException::refused('DHL bills a return to an import account, and this account has none. Add the import account number to the DHL Express account.')
-                : CarrierException::credentials('This DHL Express account has no account number.');
+            throw $isImport ? CarrierException::refused('DHL bills a return to an import account, and this account has none. Add the import account number to the DHL Express account.') : CarrierException::credentials('This DHL Express account has no account number.');
         }
 
         return $number;
@@ -152,7 +150,13 @@ class DhlExpressCarrier extends BaseCarrier
         return CarrierException::refused('DHL refused: ' . (implode('; ', array_filter([$said, ...$lines])) ?: "the request (HTTP {$failed->status})") . '.', $context);
     }
 
-    /** @template T @param callable(): T $call @return T */
+    /**
+     * @template T
+     *
+     * @param callable(): T $call
+     *
+     * @return T
+     */
     private function ask(callable $call): mixed
     {
         try {
@@ -198,7 +202,7 @@ class DhlExpressCarrier extends BaseCarrier
     private static function planned(ShipmentRequest $request): Carbon
     {
         $zone  = $request->from->timezone ?: config('app.timezone', 'UTC');
-        $soon  = now($zone)->addMinutes(15);
+        $soon  = Carbon::now($zone)->addMinutes(15);
         $asked = $request->readyFrom?->copy()->setTimezone($zone);
         if (!$asked && $request->shipOn) {
             $day   = $request->shipOn->copy()->setTimezone($zone);
@@ -260,10 +264,10 @@ class DhlExpressCarrier extends BaseCarrier
             'unitOfMeasurement'           => 'metric',
             'isCustomsDeclarable'         => $isDeclarable,
             // a time after today's cut-off gets tomorrow's products instead of none
-            'nextBusinessDay'             => true,
-            'returnStandardProductsOnly'  => false,
+            'nextBusinessDay'              => true,
+            'returnStandardProductsOnly'   => false,
             'requestAllValueAddedServices' => false,
-            'packages'                    => self::packages($request),
+            'packages'                     => self::packages($request),
         ];
         if ($isDeclarable && $request->value() > 0) {
             $body['monetaryAmount'] = [['typeCode' => 'declaredValue', 'value' => $this->major($request->value(), $request->currency), 'currency' => strtoupper($request->currency)]];
@@ -309,7 +313,7 @@ class DhlExpressCarrier extends BaseCarrier
         foreach ($request->parcels as $parcel) {
             foreach ($parcel->items as $item) {
                 if ($item instanceof ParcelItem && $item->quantity > 0) {
-                    $key = implode('|', [$item->sku, $item->name, $item->unitValue, $item->hsCode, $item->origin]);
+                    $key         = implode('|', [$item->sku, $item->name, $item->unitValue, $item->hsCode, $item->origin]);
                     $items[$key] = isset($items[$key]) ? new ParcelItem($item->name, $items[$key]->quantity + $item->quantity, $item->sku, $item->unitValue, $item->weight, $item->hsCode, $item->origin, $item->description) : $item;
                 }
             }
@@ -319,9 +323,9 @@ class DhlExpressCarrier extends BaseCarrier
         }
         $lacking = ['tariff (HS) code' => [], 'country of origin' => [], 'price' => []];
         foreach ($items as $item) {
-            $name = $item->sku ? "{$item->name} ({$item->sku})" : $item->name;
-            !preg_match('/^[\d\.\s]{4,14}$/', (string) $item->hsCode) && $lacking['tariff (HS) code'][] = $name;
-            !preg_match('/^[A-Za-z]{2}$/', (string) $item->origin) && $lacking['country of origin'][]    = $name;
+            $name                                                                                         = $item->sku ? "{$item->name} ({$item->sku})" : $item->name;
+            !preg_match('/^[\d\.\s]{4,14}$/', (string) $item->hsCode) && $lacking['tariff (HS) code'][]   = $name;
+            !preg_match('/^[A-Za-z]{2}$/', (string) $item->origin) && $lacking['country of origin'][]     = $name;
             !$request->isReturn && !($item->unitValue > 0) && $lacking['price'][]                         = $name;
         }
         // a return is not held up by a product that lacks code or origin: what is known is declared
@@ -333,12 +337,12 @@ class DhlExpressCarrier extends BaseCarrier
             $said[] = implode(', ', array_slice($names, 0, 5)) . (count($names) > 5 ? ' and ' . (count($names) - 5) . ' more' : '') . (count($names) > 1 ? ' have' : ' has') . " no {$what}";
         }
         if ($said) {
-            throw CarrierException::refused('DHL needs customs data for this shipment: ' . implode('; ', $said) . '. Add ' . (isset($lacking['price']) && $lacking['price'] && count(array_filter($lacking)) === 1 ? 'the price on the order' : 'them on the product (customs fields)') . ', then get rates again.');
+            throw CarrierException::refused('DHL needs customs data for this shipment: ' . implode('; ', $said) . '. Add ' . ($lacking['price'] && count(array_filter($lacking)) === 1 ? 'the price on the order' : 'them on the product (customs fields)') . ', then get rates again.');
         }
         [$reason, $word] = self::EXPORT_REASONS[strtolower((string) ($request->exportReason ?: ($request->isReturn ? 'return' : 'sale')))] ?? self::EXPORT_REASONS['sale'];
-        $total   = max(1, array_sum(array_map(fn (ParcelItem $item) => $item->quantity, $items)));
-        $weight  = (float) $request->weight();
-        $lines   = [];
+        $total           = max(1, array_sum(array_map(fn (ParcelItem $item) => $item->quantity, $items)));
+        $weight          = (float) $request->weight();
+        $lines           = [];
         foreach (array_values($items) as $index => $item) {
             $kilos   = max(0.001, round($item->weight > 0 ? $item->weight * $item->quantity : $weight * $item->quantity / $total, 3));
             $lines[] = array_filter([
@@ -356,7 +360,7 @@ class DhlExpressCarrier extends BaseCarrier
 
         return [
             'lineItems'        => $lines,
-            'invoice'          => ['number' => Str::limit($request->number, 35, ''), 'date' => now($request->from->timezone ?: null)->format('Y-m-d'), 'signatureName' => Str::limit((string) ($request->from->company ?: $request->from->name ?: 'Shipper'), 35, '')],
+            'invoice'          => ['number' => Str::limit($request->number, 35, ''), 'date' => Carbon::now($request->from->timezone ?: null)->format('Y-m-d'), 'signatureName' => Str::limit((string) ($request->from->company ?: $request->from->name ?: 'Shipper'), 35, '')],
             'exportReason'     => $word,
             'exportReasonType' => $reason,
             'shipmentType'     => 'commercial',
@@ -558,7 +562,7 @@ class DhlExpressCarrier extends BaseCarrier
     {
         $offset = preg_match('/^[+-]\d{2}:\d{2}$/', (string) ($event['GMTOffset'] ?? '')) ? $event['GMTOffset'] : '+00:00';
 
-        return rescue(fn () => Carbon::parse(trim(($event['date'] ?? '') . 'T' . ($event['time'] ?? '00:00:00')) . $offset), now(), false);
+        return rescue(fn () => Carbon::parse(trim(($event['date'] ?? '') . 'T' . ($event['time'] ?? '00:00:00')) . $offset), Carbon::now(), false);
     }
 
     public function track(Account $account, Booking $booking): Tracking
@@ -603,9 +607,9 @@ class DhlExpressCarrier extends BaseCarrier
         usort($events, fn (TrackingEvent $one, TrackingEvent $other) => $one->occurredAt->timestamp <=> $other->occurredAt->timestamp);
         $codes  = array_map(fn (TrackingEvent $event) => $event->code, $events);
         $status = match (true) {
-            !$events                           => TrackingStatus::PENDING,
+            !$events                                                   => TrackingStatus::PENDING,
             in_array('OK', $codes, true), in_array('DD', $codes, true) => TrackingStatus::DELIVERED,
-            default                            => end($events)->status,
+            default                                                    => end($events)->status,
         };
         $arrives = rescue(fn () => empty($shipment['estimatedDeliveryDate']) ? null : Carbon::parse((string) $shipment['estimatedDeliveryDate']), null, false);
         // the signed paper, once it is there; DHL not having it yet is no reason to lose the status
@@ -636,7 +640,7 @@ class DhlExpressCarrier extends BaseCarrier
         $zone   = $from->timezone ?: $readyFrom->getTimezone();
         $ready  = $readyFrom->copy()->setTimezone($zone);
         $until  = $readyUntil->copy()->setTimezone($zone);
-        if ($ready->lt(now($zone))) {
+        if ($ready->lt(Carbon::now($zone))) {
             throw CarrierException::refused('The time the parcels are ready has passed. Choose a time from now on.');
         }
         if (!$until->isSameDay($ready)) {
@@ -680,7 +684,7 @@ class DhlExpressCarrier extends BaseCarrier
         if ($number === '') {
             throw CarrierException::unavailable('DHL answered without a pickup confirmation number. Look in MyDHL+ before booking the pickup again.');
         }
-        $said = array_values(array_filter(array_map('strval', (array) ($answer['warnings'] ?? []))));
+        $said  = array_values(array_filter(array_map('strval', (array) ($answer['warnings'] ?? []))));
         $from_ = rescue(fn () => empty($answer['readyByTime']) ? null : Carbon::parse($ready->format('Y-m-d') . ' ' . $answer['readyByTime'], $zone), null, false);
 
         return new Pickup($number, $from_ ?? $ready, $until, implode(' ', array_filter([$note, ...$said])) ?: null);
