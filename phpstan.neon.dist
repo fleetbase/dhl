@@ -1,0 +1,9 @@
+parameters:
+    level: 5
+    paths:
+        - server/src
+    bootstrapFiles:
+        - server_vendor/autoload.php
+    # the carrier framework types its value objects in docblocks; the drivers still check what they are handed
+    treatPhpDocTypesAsCertain: false
+    reportUnmatchedIgnoredErrors: true

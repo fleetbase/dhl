@@ -6,3 +6,11 @@
 /coverage/
 .DS_Store
 .phpunit.result.cache
+/.eslintcache
+/tmp/
+/testem.log
+.php-cs-fixer.cache
+composer.lock
+
+# flb build output
+/.fleetbase/

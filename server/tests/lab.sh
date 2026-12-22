@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs this extension's tests against Pallet's carrier framework: a copy of Pallet's server with its vendor folder
+# Runs this extension's tests against Fleetbase's carrier framework (core-api) as Pallet uses it: a copy of Pallet's server with its vendor folder
 # (Laravel, Testbench, Pest, core-api, fleetops), this extension beside it, on SQLite. Nothing is installed, no
 # network is used (every carrier call is faked), and the dev database is not touched.
 #
@@ -22,6 +22,12 @@ fi
 L="$LAB/pest.lock"; while ! mkdir "$L" 2>/dev/null; do sleep 3; done; trap 'rmdir "$L"' EXIT
 cd "$LAB"
 rsync -a --delete "$P/pallet/server/" server/
+# the carrier framework is core-api's: lay the checkout's copy over the lab's installed core
+C=server_vendor/fleetbase/core-api
+rsync -a --delete "$P/core-api/src/Carriers/" $C/src/Carriers/
+cp "$P/core-api/src/Models/CarrierAccount.php" $C/src/Models/
+cp "$P/core-api/src/Http/Controllers/CarrierWebhookController.php" $C/src/Http/Controllers/
+cp "$P"/core-api/migrations/*_create_carrier_accounts_table.php $C/migrations/
 mkdir -p "ext/$NAME"
 rsync -a --delete "$HERE/server/" "ext/$NAME/server/"
 python3 - "$NAME" <<'PY'

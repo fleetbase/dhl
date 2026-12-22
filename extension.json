@@ -1,9 +1,54 @@
 {
-    "name": "fleetbase/dhl",
+    "name": "DHL Express",
     "version": "0.1.0",
-    "description": "DHL Express for Fleetbase: rates, labels, customs papers, tracking, pickups and return labels for Pallet shipments",
+    "description": "DHL Express for Fleetbase: rates, labels, customs papers, tracking, pickups and return labels as a carrier of Fleetbase",
     "license": "AGPL-3.0-or-later",
     "author": "Fleetbase Pte Ltd <hello@fleetbase.io>",
     "engine": "package.json",
-    "api": "composer.json"
+    "api": "composer.json",
+    "compat": {
+        "console": ">=0.10.0 <1.0.0",
+        "api": "^2.1"
+    },
+    "listing": {
+        "subtitle": "DHL Express as a carrier: rates, labels, customs papers, tracking and pickups",
+        "description": "docs/listing.md",
+        "promotional_text": "Price, book and track DHL Express shipments from Fleet-Ops and Pallet: labels, commercial invoices, pickups and return labels through the MyDHL API.",
+        "category": "transportation-management",
+        "tags": [
+            "dhl",
+            "dhl-express",
+            "carrier",
+            "shipping",
+            "labels",
+            "customs",
+            "tracking"
+        ],
+        "languages": [
+            "en"
+        ],
+        "icon": "plane-departure",
+        "hosting": "both",
+        "copyright": "Fleetbase Pte Ltd",
+        "links": {
+            "website": "https://fleetbase.io",
+            "support": "https://github.com/fleetbase/fleetbase/discussions",
+            "privacy": "https://fleetbase.io/privacy",
+            "terms": "https://fleetbase.io/terms"
+        },
+        "highlights": [
+            "Rates for every DHL Express product on the lane, with price and delivery day",
+            "Labels as PDF or ZPL, a waybill and a tracking number per parcel",
+            "Commercial invoices made from the parcels' contents for shipments abroad",
+            "Tracking checkpoints and DHL's signed proof of delivery",
+            "Pickups at the warehouse and return labels on your import account"
+        ],
+        "setup_steps": [
+            "Get MyDHL API keys and your DHL Express account number from DHL",
+            "In Fleet-Ops, open Connectivity, then Carriers, and connect DHL Express with them",
+            "Turn on test mode while you use DHL's test keys",
+            "Give parcels weight and dimensions, and products a tariff code and origin for shipments abroad",
+            "Send an order to DHL Express, or ship a sales order with it in Pallet"
+        ]
+    }
 }

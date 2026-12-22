@@ -1,0 +1,12 @@
+allowBuilds:
+  '@fortawesome/fontawesome-common-types': false
+  '@fortawesome/fontawesome-svg-core': false
+  '@fortawesome/free-brands-svg-icons': false
+  '@fortawesome/free-solid-svg-icons': false
+  core-js: false
+  fsevents: false
+minimumReleaseAge: 0
+overrides:
+  # @fleetbase/fleetops-data (through ember-ui) still asks for an older ember-core
+  '@fleetbase/ember-core': ^0.5.0
+packages: []

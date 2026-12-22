@@ -79,14 +79,14 @@ class FakeDhl
         }
 
         return match (true) {
-            $method === 'GET' && $path === 'address-validate' => $this->place($query),
-            $method === 'POST' && $path === 'rates'           => $this->rates($body),
-            $method === 'POST' && $path === 'shipments'       => $this->book($body),
-            $method === 'POST' && $path === 'pickups'         => $this->pickup($body),
-            $method === 'DELETE' && preg_match('#^pickups/([^/]+)$#', $path) === 1 => empty($query['requestorName']) || empty($query['reason']) ? Http::response(self::error(400, 'requestorName and reason are required')[1], 400) : Http::response('', 200),
+            $method === 'GET' && $path === 'address-validate'                                           => $this->place($query),
+            $method === 'POST' && $path === 'rates'                                                     => $this->rates($body),
+            $method === 'POST' && $path === 'shipments'                                                 => $this->book($body),
+            $method === 'POST' && $path === 'pickups'                                                   => $this->pickup($body),
+            $method === 'DELETE' && preg_match('#^pickups/([^/]+)$#', $path) === 1                      => empty($query['requestorName']) || empty($query['reason']) ? Http::response(self::error(400, 'requestorName and reason are required')[1], 400) : Http::response('', 200),
             $method === 'GET' && preg_match('#^shipments/([^/]+)/tracking$#', $path, $m) === 1          => isset($this->tracking[$m[1]]) ? Http::response(['shipments' => [$this->tracking[$m[1]]]], 200) : Http::response(self::error(404, 'No Shipments Found for the Shipment Number ' . $m[1])[1], 404),
             $method === 'GET' && preg_match('#^shipments/([^/]+)/proof-of-delivery$#', $path, $m) === 1 => isset($this->tracking[$m[1]]) ? Http::response(['documents' => [['encodingFormat' => 'PDF', 'content' => base64_encode("%PDF-1.4 epod {$m[1]}"), 'typeCode' => 'POD']]], 200) : Http::response(self::error(404, 'No Shipments Found')[1], 404),
-            default => Http::response(self::error(404, 'Resource not found')[1], 404),
+            default                                                                                     => Http::response(self::error(404, 'Resource not found')[1], 404),
         };
     }
 
@@ -128,7 +128,7 @@ class FakeDhl
 
     private function rates(array $body)
     {
-        $wrong = self::pieces((array) ($body['packages'] ?? []), 'packages');
+        $wrong                                                                                     = self::pieces((array) ($body['packages'] ?? []), 'packages');
         !preg_match(self::TIME, (string) ($body['plannedShippingDateAndTime'] ?? '')) && $wrong[]  = '#/plannedShippingDateAndTime: string does not match pattern';
         !is_bool($body['isCustomsDeclarable'] ?? null) && $wrong[]                                 = '#/isCustomsDeclarable: required key not found';
         ($body['unitOfMeasurement'] ?? '') !== 'metric' && $wrong[]                                = '#/unitOfMeasurement: is not a valid enum value';
@@ -143,11 +143,11 @@ class FakeDhl
         }
         $weight   = array_sum(array_column($body['packages'], 'weight'));
         $products = array_map(fn (array $one) => [
-            'productName' => $one['productName'], 'productCode' => $one['productCode'], 'localProductCode' => $one['localProductCode'], 'networkTypeCode' => 'TD', 'isCustomerAgreement' => false,
-            'weight'      => ['volumetric' => 0, 'provided' => $weight, 'unitOfMeasurement' => 'metric'],
-            'totalPrice'  => [['currencyType' => 'BILLC', 'priceCurrency' => 'SGD', 'price' => $one['price']], ['currencyType' => 'PULCL', 'priceCurrency' => 'SGD', 'price' => $one['price']], ['currencyType' => 'BASEC', 'priceCurrency' => 'EUR', 'price' => round($one['price'] * 0.7, 2)]],
+            'productName'          => $one['productName'], 'productCode' => $one['productCode'], 'localProductCode' => $one['localProductCode'], 'networkTypeCode' => 'TD', 'isCustomerAgreement' => false,
+            'weight'               => ['volumetric' => 0, 'provided' => $weight, 'unitOfMeasurement' => 'metric'],
+            'totalPrice'           => [['currencyType' => 'BILLC', 'priceCurrency' => 'SGD', 'price' => $one['price']], ['currencyType' => 'PULCL', 'priceCurrency' => 'SGD', 'price' => $one['price']], ['currencyType' => 'BASEC', 'priceCurrency' => 'EUR', 'price' => round($one['price'] * 0.7, 2)]],
             'deliveryCapabilities' => ['deliveryTypeCode' => 'QDDC', 'estimatedDeliveryDateAndTime' => now()->addDays($one['days'])->format('Y-m-d\T23:59:00'), 'destinationServiceAreaCode' => 'BER', 'totalTransitDays' => (string) $one['days']],
-            'pricingDate' => now()->format('Y-m-d'),
+            'pricingDate'          => now()->format('Y-m-d'),
         ], $this->products);
 
         return $products ? Http::response(['products' => $products], 200) : Http::response(self::error(404, '996: The requested product(s) not available based on your search criteria.')[1], 404);
@@ -155,23 +155,23 @@ class FakeDhl
 
     private function book(array $body)
     {
-        $content = (array) ($body['content'] ?? []);
-        $wrong   = self::pieces((array) ($content['packages'] ?? []), 'content/packages');
-        !preg_match(self::TIME, (string) ($body['plannedShippingDateAndTime'] ?? '')) && $wrong[]                                    = '#/plannedShippingDateAndTime: string does not match pattern';
-        empty($body['productCode']) && $wrong[]                                                                                      = '#/productCode: required key not found';
+        $content                                                                                                                               = (array) ($body['content'] ?? []);
+        $wrong                                                                                                                                 = self::pieces((array) ($content['packages'] ?? []), 'content/packages');
+        !preg_match(self::TIME, (string) ($body['plannedShippingDateAndTime'] ?? '')) && $wrong[]                                              = '#/plannedShippingDateAndTime: string does not match pattern';
+        empty($body['productCode']) && $wrong[]                                                                                                = '#/productCode: required key not found';
         !in_array($content['incoterm'] ?? '', ['EXW', 'FCA', 'CPT', 'CIP', 'DPU', 'DAP', 'DDP', 'FAS', 'FOB', 'CFR', 'CIF'], true) && $wrong[] = '#/content/incoterm: is not a valid enum value';
-        (($content['description'] ?? '') === '' || strlen($content['description']) > 70) && $wrong[]                                   = '#/content/description: expected length 1 to 70';
-        !is_bool($content['isCustomsDeclarable'] ?? null) && $wrong[]                                                                 = '#/content/isCustomsDeclarable: required key not found';
+        (($content['description'] ?? '') === '' || strlen($content['description']) > 70) && $wrong[]                                           = '#/content/description: expected length 1 to 70';
+        !is_bool($content['isCustomsDeclarable'] ?? null) && $wrong[]                                                                          = '#/content/isCustomsDeclarable: required key not found';
         foreach (['shipperDetails', 'receiverDetails'] as $who) {
-            $address = (array) ($body['customerDetails'][$who]['postalAddress'] ?? []);
-            $contact = (array) ($body['customerDetails'][$who]['contactInformation'] ?? []);
-            (($address['addressLine1'] ?? '') === '' || strlen($address['addressLine1']) > 45) && $wrong[] = "#/customerDetails/{$who}/postalAddress/addressLine1: expected length 1 to 45";
+            $address                                                                                                                   = (array) ($body['customerDetails'][$who]['postalAddress'] ?? []);
+            $contact                                                                                                                   = (array) ($body['customerDetails'][$who]['contactInformation'] ?? []);
+            (($address['addressLine1'] ?? '') === '' || strlen($address['addressLine1']) > 45) && $wrong[]                             = "#/customerDetails/{$who}/postalAddress/addressLine1: expected length 1 to 45";
             (!isset($address['postalCode']) || empty($address['cityName']) || empty($address['countryCode'])) && $wrong[]              = "#/customerDetails/{$who}/postalAddress: required key not found";
             (empty($contact['phone']) || empty($contact['companyName']) || empty($contact['fullName'])) && $wrong[]                    = "#/customerDetails/{$who}/contactInformation: required key [phone] not found";
         }
         if (!empty($content['isCustomsDeclarable'])) {
-            $lines = (array) ($content['exportDeclaration']['lineItems'] ?? []);
-            !$lines && $wrong[] = '#/content/exportDeclaration: required for a customs declarable shipment';
+            $lines                                                                                                   = (array) ($content['exportDeclaration']['lineItems'] ?? []);
+            !$lines && $wrong[]                                                                                      = '#/content/exportDeclaration: required for a customs declarable shipment';
             (!is_numeric($content['declaredValue'] ?? null) || empty($content['declaredValueCurrency'])) && $wrong[] = '#/content/declaredValue: required key not found';
             foreach ($lines as $index => $line) {
                 (!isset($line['number'], $line['description'], $line['price'], $line['quantity']['value'], $line['quantity']['unitOfMeasurement'], $line['manufacturerCountry'], $line['weight']['netValue'], $line['weight']['grossValue']) || strlen((string) $line['manufacturerCountry']) !== 2) && $wrong[] = "#/content/exportDeclaration/lineItems/{$index}: required key not found";
@@ -208,13 +208,13 @@ class FakeDhl
 
     private function pickup(array $body)
     {
-        $wrong = [];
-        !preg_match(self::TIME, (string) ($body['plannedPickupDateAndTime'] ?? '')) && $wrong[] = '#/plannedPickupDateAndTime: string does not match pattern';
-        !preg_match('/^\d{2}:\d{2}$/', (string) ($body['closeTime'] ?? '')) && $wrong[]         = '#/closeTime: string does not match pattern';
+        $wrong                                                                                     = [];
+        !preg_match(self::TIME, (string) ($body['plannedPickupDateAndTime'] ?? '')) && $wrong[]    = '#/plannedPickupDateAndTime: string does not match pattern';
+        !preg_match('/^\d{2}:\d{2}$/', (string) ($body['closeTime'] ?? '')) && $wrong[]            = '#/closeTime: string does not match pattern';
         empty($body['customerDetails']['shipperDetails']['postalAddress']['cityName']) && $wrong[] = '#/customerDetails/shipperDetails: required key not found';
         foreach ((array) ($body['shipmentDetails'] ?? [[]]) as $index => $one) {
             (empty($one['productCode']) || !is_bool($one['isCustomsDeclarable'] ?? null) || ($one['unitOfMeasurement'] ?? '') !== 'metric') && $wrong[] = "#/shipmentDetails/{$index}: required key not found";
-            $wrong = [...$wrong, ...self::pieces((array) ($one['packages'] ?? []), "shipmentDetails/{$index}/packages")];
+            $wrong                                                                                                                                      = [...$wrong, ...self::pieces((array) ($one['packages'] ?? []), "shipmentDetails/{$index}/packages")];
         }
         if ($wrong) {
             return Http::response(self::error(422, 'Multiple problems found, see Additional Details', $wrong)[1], 422);

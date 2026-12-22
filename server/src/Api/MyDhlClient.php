@@ -15,8 +15,8 @@ use Illuminate\Support\Str;
  */
 class MyDhlClient
 {
-    public const HOST = 'https://express.api.dhl.com/mydhlapi';
-    public const TEST = 'https://express.api.dhl.com/mydhlapi/test';
+    public const HOST    = 'https://express.api.dhl.com/mydhlapi';
+    public const TEST    = 'https://express.api.dhl.com/mydhlapi/test';
     public const VERSION = '3.3.1';
 
     /** @var string[] the Message-Reference of every call made, for DHL's support */
